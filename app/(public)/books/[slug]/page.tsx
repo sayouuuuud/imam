@@ -1,3 +1,4 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
 import { ChevronLeft } from "lucide-react"
@@ -82,12 +83,12 @@ const getCoverImageUrl = (book: any) => {
         try {
             const url = new URL(book.cover_image_path, 'http://localhost:3000')
             const encodedKey = url.searchParams.get('key')
-            if (encodedKey) return `/api/download?key=${encodeURIComponent(decodeURIComponent(encodedKey))}`
+            if (encodedKey) return publicUploadUrl(decodeURIComponent(encodedKey))
         } catch (e) { }
     }
 
     if (book.cover_image_path?.startsWith("uploads/")) {
-        return `/api/download?key=${encodeURIComponent(book.cover_image_path)}`
+        return publicUploadUrl(book.cover_image_path)
     }
 
     return book.cover_image_path || book.cover_image || ""

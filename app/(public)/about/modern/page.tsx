@@ -8,7 +8,7 @@ import { AchievementsSection } from "@/about/achievements-section"
 import { ExpertiseBadges } from "@/about/expertise-badges"
 import { parseTimelineData } from "@/lib/timeline-utils"
 
-export const revalidate = 60
+export const revalidate = 600
 
 export default async function ModernAboutPage() {
   const supabase = createPublicClient()

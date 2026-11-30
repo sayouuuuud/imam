@@ -1,5 +1,6 @@
 "use client"
 
+import { refreshPublicContent } from "@/lib/refresh-public-content"
 import type React from "react"
 import { useState, useEffect } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
@@ -16,7 +17,7 @@ import { Pagination } from "@/components/admin/pagination"
 import { CategorySelector } from "@/components/admin/category-selector"
 import { FileText, Plus, Eye, Search, Pencil, Trash2, Loader2, CheckCircle, FileEdit, Maximize2, Minimize2 } from "lucide-react"
 import { useDebounce } from "@/hooks/use-debounce"
-import { notifySearchEngines } from "@/lib/seo/indexnow-submit"
+import { submitUrlsToIndexNow } from "@/lib/seo/indexnow-submit"
 
 interface Article {
   id: string
@@ -279,6 +280,8 @@ export default function ManageArticlesPage() {
       .single()
 
     if (!error) {
+
+      await refreshPublicContent("articles")
       setIsAddModalOpen(false)
       resetForm()
       fetchArticles()
@@ -286,7 +289,7 @@ export default function ManageArticlesPage() {
       // becomes discoverable to search engines within minutes.
       if (inserted?.publish_status === "published") {
         const ident = inserted.slug || inserted.id
-        notifySearchEngines([
+        submitUrlsToIndexNow([
           `/articles/${ident}`,
           "/articles",
           "/",
@@ -316,6 +319,8 @@ export default function ManageArticlesPage() {
       .eq("id", editingArticle.id)
 
     if (!error) {
+
+      await refreshPublicContent("articles")
       setIsEditModalOpen(false)
       setEditingArticle(null)
       fetchArticles()
@@ -323,7 +328,7 @@ export default function ManageArticlesPage() {
       // updated content appears for cold visitors immediately.
       if (formData.publish_status === "published") {
         const ident = (editingArticle as any).slug || editingArticle.id
-        notifySearchEngines([
+        submitUrlsToIndexNow([
           `/articles/${ident}`,
           "/articles",
         ])
@@ -366,7 +371,10 @@ export default function ManageArticlesPage() {
 
     // 3. حذف السجل من قاعدة البيانات
     const { error } = await supabase.from("articles").delete().eq("id", id)
-    if (!error) fetchArticles()
+    if (!error) {
+      await refreshPublicContent("articles")
+      fetchArticles()
+    }
   }
 
   const openEditModal = (article: Article) => {

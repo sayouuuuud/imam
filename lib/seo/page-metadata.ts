@@ -20,7 +20,7 @@ export type PageSEORow = {
 }
 
 /**
- * Load per-page SEO rows once and cache for 5 minutes.
+ * Load per-page SEO rows once and cache for an hour.
  * A single fetch is cheaper than per-route lookups on an edge runtime.
  */
 const getAllPageSEO = unstable_cache(
@@ -38,7 +38,7 @@ const getAllPageSEO = unstable_cache(
     }
   },
   ["seo_settings_all"],
-  { revalidate: 300, tags: ["seo-settings"] }
+  { revalidate: 3600, tags: ["seo-settings"] }
 )
 
 function normalizePath(path: string) {

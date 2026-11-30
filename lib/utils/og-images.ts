@@ -1,3 +1,4 @@
+import { publicB2FileUrl } from "@/lib/utils/public-media"
 /**
  * مساعدات لإدارة صور المعاينة (Open Graph images)
  */
@@ -6,10 +7,6 @@
 const DEFAULT_OG_IMAGE = "/og-default.jpg"
 const SITE_BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
 
-// الملفات المخزنة على B2 تُقدَّم عبر /api/download الذي يعمل بإعادة توجيه (redirect)،
-// وبعض زواحف المشاركة (واتساب/فيسبوك) لا تتبع إعادة التوجيه لصور المعاينة.
-// لذلك نبني الرابط المباشر لملف B2 بدلاً من رابط الـ API.
-const B2_PUBLIC_BASE_URL = "https://f005.backblazeb2.com/file/sheikh-sayed-public"
 
 /**
  * تحويل أي مسار صورة مخزّن في قاعدة البيانات إلى رابط مطلق صالح للمعاينة
@@ -30,7 +27,7 @@ export function resolveOgImageUrl(path?: string | null): string {
     try {
       const parsed = new URL(value, SITE_BASE_URL)
       const key = parsed.searchParams.get("key")
-      if (key) return resolveOgImageUrl(decodeURIComponent(key))
+      if (key) return resolveOgImageUrl(key)
     } catch {
       // تجاهل
     }
@@ -40,7 +37,7 @@ export function resolveOgImageUrl(path?: string | null): string {
   // ملفات B2 / التخزين
   const key = value.replace(/^\/+/, "")
   if (key.startsWith("uploads/")) {
-    return `${B2_PUBLIC_BASE_URL}/${key.split("/").map(encodeURIComponent).join("/")}`
+    return publicB2FileUrl(key)
   }
 
   // ملف داخل public/

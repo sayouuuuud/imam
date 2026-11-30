@@ -1,11 +1,11 @@
 "use client"
 
 import { useEffect } from "react"
-
-type ViewTrackerTable = "sermons" | "articles" | "books" | "lessons" | "media"
+import { queueContentView } from "@/lib/analytics-queue"
+import type { ContentView } from "@/lib/analytics-events"
 
 interface ViewTrackerProps {
-  table: ViewTrackerTable
+  table: ContentView["table"]
   id: string
 }
 
@@ -21,13 +21,13 @@ export function ViewTracker({ table, id }: ViewTrackerProps) {
     if (!id) return
 
     const storageKey = `viewed:${table}:${id}`
-    if (sessionStorage.getItem(storageKey)) return
-
-    sessionStorage.setItem(storageKey, "1")
-
-    fetch(`/api/views/${table}/${id}`, { method: "POST" }).catch(() => {
-      // Non-critical — a failed view increment should never affect the page.
-    })
+    try {
+      if (sessionStorage.getItem(storageKey)) return
+      sessionStorage.setItem(storageKey, "1")
+    } catch {
+      return
+    }
+    queueContentView({ table, id })
   }, [table, id])
 
   return null

@@ -147,3 +147,18 @@ export async function proxy(request: NextRequest) {
 }
 
 export default proxy
+
+// Keep legacy-host redirects for all URLs, but avoid running the Node proxy
+// for assets, APIs and speculative requests on the current host.
+export const config = {
+  matcher: [
+    {
+      source: "/:path*",
+      has: [{ type: "host", value: "(?:.*\\.)?elsayed-mourad\\.online" }],
+    },
+    {
+      source: "/((?!api(?:/|$)|_next(?:/|$)|admin(?:/|$)|[^?]*\\.).*)",
+      missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }],
+    },
+  ],
+}

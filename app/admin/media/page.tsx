@@ -1,5 +1,6 @@
 "use client"
 
+import { refreshPublicContent } from "@/lib/refresh-public-content"
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -205,6 +206,7 @@ export default function AdminMediaPage() {
       is_active: formData.is_active,
     })
     if (!error) {
+      await refreshPublicContent("videos")
       setIsAddDialogOpen(false)
       setFormData({
         title: "",
@@ -228,6 +230,7 @@ export default function AdminMediaPage() {
     setSubmitting(true)
     const { error } = await supabase.from("media").update(formData).eq("id", editingMedia.id)
     if (!error) {
+      await refreshPublicContent("videos")
       setIsEditDialogOpen(false)
       setEditingMedia(null)
       fetchMedia()
@@ -260,11 +263,15 @@ export default function AdminMediaPage() {
 
     // 3. حذف السجل من قاعدة البيانات
     const { error } = await supabase.from("media").delete().eq("id", id)
-    if (!error) fetchMedia()
+    if (!error) {
+      await refreshPublicContent("videos")
+      fetchMedia()
+    }
   }
 
   const toggleActive = async (id: string, currentStatus: boolean) => {
-    await supabase.from("media").update({ is_active: !currentStatus }).eq("id", id)
+    const { error } = await supabase.from("media").update({ is_active: !currentStatus }).eq("id", id)
+    if (!error) await refreshPublicContent("videos")
     fetchMedia()
   }
 

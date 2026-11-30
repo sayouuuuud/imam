@@ -1,5 +1,6 @@
 "use client"
 
+import { refreshPublicContent } from "@/lib/refresh-public-content"
 import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useAuth } from "@/contexts/auth-context"
@@ -204,7 +205,7 @@ export default function AdminHeroPage() {
       console.error("خطأ في الحفظ:", error)
       setMessage("حدث خطأ أثناء الحفظ: " + error.message)
     } else {
-      console.log("تم الحفظ بنجاح، جاري إعادة تحميل البيانات...")
+      await refreshPublicContent("hero")
       // تحديث البيانات محلياً بدلاً من إعادة جلبها
       const updatedData = { ...heroData, ...updateData }
       console.log("البيانات المحدثة محلياً:", updatedData)

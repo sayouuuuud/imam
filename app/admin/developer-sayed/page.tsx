@@ -1,5 +1,6 @@
 "use client"
 
+import { revalidateNavbar } from "@/app/actions/revalidate"
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -46,6 +47,7 @@ export default function DeveloperSettingsPage() {
                 },
                 { onConflict: "key" }
             )
+            await revalidateNavbar()
 
             setMessage({
                 type: "success",

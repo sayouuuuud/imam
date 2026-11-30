@@ -1,5 +1,6 @@
 "use client"
 
+import { refreshPublicContent } from "@/lib/refresh-public-content"
 import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useAuth } from "@/contexts/auth-context"
@@ -242,6 +243,7 @@ export default function AdminAboutPage() {
       }
 
       console.log('✅ [SAVE] Save successful!')
+      await refreshPublicContent("about")
       setMessage({ type: "success", text: "تم الحفظ بنجاح" })
       fetchAboutData()
     } catch (error: any) {
@@ -289,6 +291,7 @@ export default function AdminAboutPage() {
         if (error) throw error
       }
 
+      await refreshPublicContent("about")
       setMessage({ type: "success", text: "تم حفظ المحطة بنجاح" })
       setEditingTimeline(null)
       fetchTimeline()
@@ -306,6 +309,7 @@ export default function AdminAboutPage() {
       const { error } = await supabase.from("about_timeline").delete().eq("id", id)
       if (error) throw error
 
+      await refreshPublicContent("about")
       setMessage({ type: "success", text: "تم حذف المحطة" })
       fetchTimeline()
     } catch (error: any) {
@@ -337,6 +341,7 @@ export default function AdminAboutPage() {
         .update({ order_index: newTimeline[newIndex].order_index })
         .eq("id", newTimeline[newIndex].id)
 
+      await refreshPublicContent("about")
       fetchTimeline()
     } catch (error) {
       console.error("[Timeline] Move error:", error)
@@ -373,6 +378,7 @@ export default function AdminAboutPage() {
         if (error) throw error
       }
 
+      await refreshPublicContent("about")
       setMessage({ type: "success", text: "تم حفظ القول بنجاح" })
       setEditingQuote(null)
       fetchQuotes()
@@ -390,6 +396,7 @@ export default function AdminAboutPage() {
       const { error } = await supabase.from("about_quotes").delete().eq("id", id)
       if (error) throw error
 
+      await refreshPublicContent("about")
       setMessage({ type: "success", text: "تم حذف القول" })
       fetchQuotes()
     } catch (error: any) {

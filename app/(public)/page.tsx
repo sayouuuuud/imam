@@ -1,4 +1,5 @@
 
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import type { Metadata } from "next"
 import { createPublicClient } from "@/lib/supabase/public"
 import { buildPageMetadata } from "@/lib/seo/page-metadata"
@@ -12,10 +13,11 @@ import { LatestVideos } from "@/components/home/latest-videos"
 import { NewsletterSection } from "@/components/home/newsletter-section"
 import { ScrollAnimation } from "@/components/ui/scroll-animation"
 import { unstable_cache } from "next/cache"
+import { HOME_DATA_TAG } from "@/lib/public-cache"
 
-export const revalidate = 60
+export const revalidate = 3600
 
-// Cache all home page data for 60 seconds
+// Allow an hourly refresh for changes made outside the CMS.
 const getHomePageData = unstable_cache(
   async () => {
     const supabase = createPublicClient()
@@ -36,7 +38,7 @@ const getHomePageData = unstable_cache(
         .limit(4),
       supabase
         .from("articles")
-        .select("id, title, excerpt, author, created_at, read_time, thumbnail, featured_image, views_count")
+        .select("id, title, excerpt, author, created_at, read_time, thumbnail, featured_image")
         .eq("publish_status", "published")
         .order("created_at", { ascending: false })
         .limit(4),
@@ -64,7 +66,7 @@ const getHomePageData = unstable_cache(
     }
   },
   ["home_page_data"],
-  { revalidate: 60 }
+  { revalidate: 3600, tags: [HOME_DATA_TAG] }
 )
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -83,10 +85,10 @@ function getPrimaryImageUrl(thumbnail: string | null, featuredImage: string | nu
 
   if (!isFeaturedPlaceholder) {
     return featuredImage?.startsWith("uploads/")
-      ? `/api/download?key=${encodeURIComponent(featuredImage)}`
+      ? publicUploadUrl(featuredImage)
       : featuredImage
   } else if (!isThumbnailPlaceholder) {
-    return thumbnail?.startsWith("uploads/") ? `/api/download?key=${encodeURIComponent(thumbnail)}` : thumbnail
+    return thumbnail?.startsWith("uploads/") ? publicUploadUrl(thumbnail) : thumbnail
   } else {
     return null
   }
@@ -111,10 +113,10 @@ export default async function HomePage() {
       return {
         ...article,
         thumbnailUrl: article.thumbnail?.startsWith("uploads/")
-          ? `/api/download?key=${encodeURIComponent(article.thumbnail)}`
+          ? publicUploadUrl(article.thumbnail)
           : article.thumbnail,
         featuredImageUrl: article.featured_image?.startsWith("uploads/")
-          ? `/api/download?key=${encodeURIComponent(article.featured_image)}`
+          ? publicUploadUrl(article.featured_image)
           : article.featured_image,
         // Determine primary image for display
         primaryImageUrl: primaryImageUrl || undefined,

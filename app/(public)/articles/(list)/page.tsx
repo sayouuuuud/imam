@@ -1,3 +1,4 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import type { Metadata } from "next"
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
@@ -58,8 +59,8 @@ export default async function ArticlesPage({
   // Convert image keys to download URLs
   const articlesWithImageUrls = articles?.map(article => ({
     ...article,
-    thumbnailUrl: article.thumbnail?.startsWith('uploads/') ? `/api/download?key=${encodeURIComponent(article.thumbnail)}` : article.thumbnail,
-    featuredImageUrl: article.featured_image?.startsWith('uploads/') ? `/api/download?key=${encodeURIComponent(article.featured_image)}` : article.featured_image,
+    thumbnailUrl: article.thumbnail?.startsWith('uploads/') ? publicUploadUrl(article.thumbnail) : article.thumbnail,
+    featuredImageUrl: article.featured_image?.startsWith('uploads/') ? publicUploadUrl(article.featured_image) : article.featured_image,
     // Determine primary image for display
     primaryImageUrl: getPrimaryImageUrl(article.thumbnail, article.featured_image)
   })) || []
@@ -71,9 +72,9 @@ export default async function ArticlesPage({
     const isThumbnailPlaceholder = !thumbnail || thumbnail.includes('placeholder')
 
     if (!isFeaturedPlaceholder) {
-      return featuredImage?.startsWith('uploads/') ? `/api/download?key=${encodeURIComponent(featuredImage)}` : featuredImage
+      return featuredImage?.startsWith('uploads/') ? publicUploadUrl(featuredImage) : featuredImage
     } else if (!isThumbnailPlaceholder) {
-      return thumbnail?.startsWith('uploads/') ? `/api/download?key=${encodeURIComponent(thumbnail)}` : thumbnail
+      return thumbnail?.startsWith('uploads/') ? publicUploadUrl(thumbnail) : thumbnail
     } else {
       return null // Will show placeholder
     }

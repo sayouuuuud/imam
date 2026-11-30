@@ -1,5 +1,6 @@
 "use client"
 
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import type React from "react"
 import Link from "next/link"
 import Image from "next/image"
@@ -23,7 +24,7 @@ const resolvePreviewSrc = (value: string) => {
   // Old B2 paths - try to use download API
   if (value.startsWith('uploads/') || value.startsWith('/uploads/')) {
     console.warn('⚠️ Old B2 path detected, using download API:', value)
-    return `/api/download?key=${encodeURIComponent(value.replace(/^\//, ''))}`
+    return publicUploadUrl(value.replace(/^\//, ''))
   }
 
   // Any other path - return as is

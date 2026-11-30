@@ -1,5 +1,6 @@
 "use client"
 
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import Link from "next/link"
 import { createPublicClient } from "@/lib/supabase/public"
 import { useEffect, useState } from "react"
@@ -60,7 +61,7 @@ export function SheikhProfileCard() {
             imageSrc = dbImage
         } else {
             // Assume it's a storage key (e.g. uploads/..., images/...)
-            imageSrc = `/api/download?key=${encodeURIComponent(dbImage)}`
+            imageSrc = publicUploadUrl(dbImage)
         }
     }
 

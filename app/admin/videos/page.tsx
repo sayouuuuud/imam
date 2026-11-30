@@ -1,5 +1,6 @@
 "use client"
 
+import { refreshPublicContent } from "@/lib/refresh-public-content"
 import { useState, useEffect, useCallback } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
@@ -18,7 +19,7 @@ import { RichTextEditor } from "@/components/admin/rich-text-editor"
 import { Pagination } from "@/components/admin/pagination"
 import { CategorySelector } from "@/components/admin/category-selector"
 import { useDebounce } from "@/hooks/use-debounce"
-import { notifySearchEngines } from "@/lib/seo/indexnow-submit"
+import { submitUrlsToIndexNow } from "@/lib/seo/indexnow-submit"
 
 interface VideoFormData {
   title: string
@@ -463,11 +464,13 @@ export default function VideosAdminPage() {
         .single()
 
       if (!error) {
+
+        await refreshPublicContent("videos")
         setIsAddModalOpen(false)
         resetForm()
         fetchItems()
         if (inserted?.publish_status === "published") {
-          notifySearchEngines([`/videos/${inserted.id}`, "/videos", "/"])
+          submitUrlsToIndexNow([`/videos/${inserted.id}`, "/videos", "/"])
         }
       } else {
         alert("حدث خطأ أثناء الإضافة: " + error.message)
@@ -505,6 +508,8 @@ export default function VideosAdminPage() {
         .eq("id", selectedItem.id)
 
       if (!error) {
+
+        await refreshPublicContent("videos")
         setIsEditModalOpen(false)
         setSelectedItem(null)
         resetForm()
@@ -548,6 +553,7 @@ export default function VideosAdminPage() {
 
     const { error } = await supabase.from("media").delete().eq("id", id)
     if (!error) {
+      await refreshPublicContent("videos")
       fetchItems()
     } else {
       alert("حدث خطأ أثناء الحذف: " + error.message)
@@ -556,7 +562,10 @@ export default function VideosAdminPage() {
 
   const toggleActive = async (id: string, current: boolean) => {
     const { error } = await supabase.from("media").update({ is_active: !current }).eq("id", id)
-    if (!error) fetchItems()
+    if (!error) {
+      await refreshPublicContent("videos")
+      fetchItems()
+    }
   }
 
   const openEditModal = (item: any) => {

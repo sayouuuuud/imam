@@ -1,5 +1,6 @@
 "use client"
 
+import { revalidateNavbar } from "@/app/actions/revalidate"
 import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -106,6 +107,7 @@ export default function AppearancePage() {
         { key: "site_logo_path", value: settings.site_logo_path, updated_at: new Date().toISOString() },
       ])
 
+      await revalidateNavbar()
       setMessage("تم حفظ الإعدادات بنجاح - الألوان مطبقة على الموقع")
     } catch (error: any) {
       console.error("Error saving settings:", error)

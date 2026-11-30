@@ -1,5 +1,6 @@
 "use client"
 
+import { refreshPublicContent } from "@/lib/refresh-public-content"
 import { useState, useEffect } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
@@ -18,7 +19,7 @@ import { BookCoverImage } from "@/components/book-cover-image"
 import { AudioPlayer } from "@/app/admin/audio-player"
 import { Mic, Plus, Eye, Search, Edit, Trash2, Loader2, CheckCircle, FileEdit, Download } from "lucide-react"
 import { useDebounce } from "@/hooks/use-debounce"
-import { notifySearchEngines } from "@/lib/seo/indexnow-submit"
+import { submitUrlsToIndexNow } from "@/lib/seo/indexnow-submit"
 
 interface Sermon {
     id: string
@@ -391,13 +392,15 @@ export default function ManageKhutbaPage() {
             .single()
 
         if (!error) {
+
+          await refreshPublicContent("sermons")
             setIsAddModalOpen(false)
             resetForm()
             fetchSermons()
             // Auto-ping search engines when publishing a new sermon
             if (inserted?.publish_status === "published") {
                 const ident = inserted.slug || inserted.id
-                notifySearchEngines([`/khutba/${ident}`, "/khutba", "/"])
+                submitUrlsToIndexNow([`/khutba/${ident}`, "/khutba", "/"])
             }
         } else {
             alert("حدث خطأ أثناء الإضافة: " + error.message)
@@ -424,6 +427,8 @@ export default function ManageKhutbaPage() {
             .eq("id", editingSermon.id)
 
         if (!error) {
+
+          await refreshPublicContent("sermons")
             setIsEditModalOpen(false)
             setEditingSermon(null)
             fetchSermons()
@@ -431,7 +436,7 @@ export default function ManageKhutbaPage() {
             // discovered quickly, not after the 1h sitemap cache window.
             if (formData.publish_status === "published") {
                 const ident = (editingSermon as any).slug || editingSermon.id
-                notifySearchEngines([`/khutba/${ident}`, "/khutba"])
+                submitUrlsToIndexNow([`/khutba/${ident}`, "/khutba"])
             }
         }
         setSubmitting(false)
@@ -471,14 +476,18 @@ export default function ManageKhutbaPage() {
 
         // 3. حذف السجل من قاعدة البيانات
         const { error } = await supabase.from("sermons").delete().eq("id", id)
-        if (!error) fetchSermons()
+        if (!error) {
+          await refreshPublicContent("sermons")
+          fetchSermons()
+        }
     }
 
     const toggleActive = async (id: string, currentStatus: boolean) => {
-        await supabase
+        const { error } = await supabase
             .from("sermons")
             .update({ is_active: !currentStatus })
             .eq("id", id)
+        if (!error) await refreshPublicContent("sermons")
         fetchSermons()
     }
 

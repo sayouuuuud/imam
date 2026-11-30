@@ -31,32 +31,3 @@ export async function submitUrlsToIndexNow(paths: string[]): Promise<void> {
     console.warn("[v0] IndexNow auto-submit failed (non-fatal):", err)
   }
 }
-
-/**
- * Also kicks off a revalidate call so the sitemap / affected pages show the
- * new content immediately instead of after the 1h cache window.
- */
-export async function revalidatePaths(paths: string[]): Promise<void> {
-  if (!paths || paths.length === 0) return
-  try {
-    await fetch("/api/revalidate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        paths,
-        tags: ["seo-settings", "site-settings"],
-      }),
-      keepalive: true,
-    })
-  } catch (err) {
-    console.warn("[v0] Revalidate failed (non-fatal):", err)
-  }
-}
-
-/**
- * Convenience: tell search engines AND revalidate at once. Call this from
- * admin publish handlers.
- */
-export async function notifySearchEngines(paths: string[]): Promise<void> {
-  await Promise.all([submitUrlsToIndexNow(paths), revalidatePaths(paths)])
-}

@@ -26,5 +26,5 @@ export const getSiteSettings = unstable_cache(
     ["site_settings"],
     // Tagged so that `revalidateTag("seo-settings")` from /api/revalidate
     // instantly busts this cache when the admin hits "save".
-    { revalidate: 300, tags: ["seo-settings", "site-settings"] }
+    { revalidate: 3600, tags: ["seo-settings", "site-settings"] }
 )

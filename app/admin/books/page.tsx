@@ -1,5 +1,6 @@
 "use client"
 
+import { refreshPublicContent } from "@/lib/refresh-public-content"
 import type React from "react"
 import { useState, useEffect, useCallback } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
@@ -16,7 +17,7 @@ import { FileUpload } from "@/components/admin/file-upload"
 import { BookOpen, Plus, Pencil, Trash2, Eye, Loader2, Search, Download, FileText, Link2, Upload } from "lucide-react"
 import { useSignedUrl } from "@/hooks/use-signed-url"
 import { useDebounce } from "@/hooks/use-debounce"
-import { notifySearchEngines } from "@/lib/seo/indexnow-submit"
+import { submitUrlsToIndexNow } from "@/lib/seo/indexnow-submit"
 
 interface Book {
   id: string
@@ -507,12 +508,14 @@ export default function ManageBooksPage() {
       .single()
 
     if (!error) {
+
+      await refreshPublicContent("books")
       setIsAddModalOpen(false)
       resetForm()
       fetchItems()
       if (inserted?.publish_status === "published") {
         const ident = inserted.slug || inserted.id
-        notifySearchEngines([`/books/${ident}`, "/books", "/"])
+        submitUrlsToIndexNow([`/books/${ident}`, "/books", "/"])
       }
     } else {
       alert("حدث خطأ أثناء الإضافة: " + error.message)
@@ -545,12 +548,14 @@ export default function ManageBooksPage() {
       .eq("id", editingItem.id)
 
     if (!error) {
+
+      await refreshPublicContent("books")
       setIsEditModalOpen(false)
       setEditingItem(null)
       fetchItems()
       if (formData.publish_status === "published" && editingItem) {
         const ident = (editingItem as any).slug || editingItem.id
-        notifySearchEngines([`/books/${ident}`, "/books"])
+        submitUrlsToIndexNow([`/books/${ident}`, "/books"])
       }
     } else {
       alert("حدث خطأ أثناء التحديث: " + error.message)
@@ -595,15 +600,19 @@ export default function ManageBooksPage() {
 
     // 3. حذف السجل من قاعدة البيانات
     const { error } = await supabase.from("books").delete().eq("id", id)
-    if (!error) fetchItems()
+    if (!error) {
+      await refreshPublicContent("books")
+      fetchItems()
+    }
   }
 
 
   const toggleActive = async (id: string, currentStatus: boolean) => {
-    await supabase
+    const { error } = await supabase
       .from("books")
       .update({ is_active: !currentStatus })
       .eq("id", id)
+    if (!error) await refreshPublicContent("books")
     fetchItems()
   }
 

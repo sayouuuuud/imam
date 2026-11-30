@@ -48,7 +48,7 @@ const getAppearanceSettings = unstable_cache(
     }
   },
   ["appearance_settings"],
-  { revalidate: 300 }
+  { revalidate: 3600, tags: ["public-navigation"] }
 )
 
 export async function generateMetadata(): Promise<Metadata> {

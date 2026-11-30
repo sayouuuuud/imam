@@ -1,10 +1,9 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import Link from "next/link"
-import { formatDistanceToNow } from "date-fns"
-import { ar } from "date-fns/locale"
+import { formatContentDate } from "@/lib/utils/content-date"
 import { FileText, Play, ArrowLeft, Clock, Mic, BookOpen, Video } from "lucide-react"
 import { stripHtml } from "@/lib/utils/strip-html"
 
-export const revalidate = 60
 
 interface ContentItem {
   id: string
@@ -36,7 +35,7 @@ const getThumbnailUrl = (item: ContentItem) => {
   const thumbnail = item.thumbnail
 
   if (thumbnail?.startsWith("uploads/")) {
-    return `/api/download?key=${encodeURIComponent(thumbnail)}`
+    return publicUploadUrl(thumbnail)
   }
 
   if (item.content_type === "video" && !thumbnail && item.url) {
@@ -173,10 +172,7 @@ export function LatestContent({ content }: LatestContentProps) {
                           {getItemTypeLabel()}
                         </span>
                         <span className="text-[10px] font-medium text-text-muted">
-                          {formatDistanceToNow(new Date(item.created_at), {
-                            addSuffix: true,
-                            locale: ar,
-                          })}
+                          {formatContentDate(item.created_at)}
                         </span>
                       </div>
                     </div>

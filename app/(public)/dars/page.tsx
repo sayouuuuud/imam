@@ -1,3 +1,4 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { createPublicClient } from "@/lib/supabase/public"
@@ -40,7 +41,7 @@ const getThumbnailUrl = (lesson: any) => {
       const url = new URL(path, "http://localhost:3000")
       const encodedKey = url.searchParams.get("key")
       if (encodedKey) {
-        return `/api/download?key=${encodeURIComponent(decodeURIComponent(encodedKey))}`
+        return publicUploadUrl(decodeURIComponent(encodedKey))
       }
     } catch {
       // Fall through to the checks below.
@@ -53,7 +54,7 @@ const getThumbnailUrl = (lesson: any) => {
       const pathParts = new URL(path).pathname.split("/")
       const uploadsIndex = pathParts.findIndex((part) => part === "uploads")
       if (uploadsIndex !== -1) {
-        return `/api/download?key=${encodeURIComponent(pathParts.slice(uploadsIndex).join("/"))}`
+        return publicUploadUrl(pathParts.slice(uploadsIndex).join("/"))
       }
     } catch {
       // Fall through to the checks below.
@@ -65,7 +66,7 @@ const getThumbnailUrl = (lesson: any) => {
 
   // If it's an uploads path, convert to API URL
   if (path?.startsWith("uploads/")) {
-    return `/api/download?key=${encodeURIComponent(path)}`
+    return publicUploadUrl(path)
   }
 
   return "/placeholder.svg"
