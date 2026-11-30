@@ -1,67 +1,50 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { NextResponse } from "next/server"
+import { analyticsBodySchema } from "@/lib/analytics-events"
+import { incrementContentViews } from "@/lib/content-views"
+import { createPublicClient } from "@/lib/supabase/public"
 
-export async function POST(req: Request) {
-    try {
-        const body = await req.json();
-        const {
-            page_path,
-            visitor_id,
-            device_type,
-            browser,
-            os,
-            user_agent,
-            referrer,
-        } = body;
+const maxBodyLength = 32 * 1024
 
-        // Validate required fields
-        if (!page_path || !visitor_id) {
-            return NextResponse.json(
-                { error: 'Missing required fields' },
-                { status: 400 }
-            );
-        }
+export async function POST(request: Request) {
+  if (request.headers.get("sec-fetch-site") === "cross-site") {
+    return NextResponse.json({ error: "Cross-site analytics are not accepted" }, { status: 403 })
+  }
+  if (Number(request.headers.get("content-length")) > maxBodyLength) {
+    return NextResponse.json({ error: "Analytics payload too large" }, { status: 413 })
+  }
 
-        const supabase = await createClient();
+  const body = await request.text().catch(() => "")
+  if (body.length > maxBodyLength) {
+    return NextResponse.json({ error: "Analytics payload too large" }, { status: 413 })
+  }
 
-        // Get country from request headers (Netlify/Vercel provide this)
-        const country = req.headers.get('x-vercel-ip-country') ||
-            req.headers.get('x-country') ||
-            'Unknown';
+  let payload: unknown
+  try {
+    payload = JSON.parse(body)
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
+  }
 
-        const city = req.headers.get('x-vercel-ip-city') ||
-            req.headers.get('x-city') ||
-            null;
+  const parsed = analyticsBodySchema.safeParse(payload)
+  if (!parsed.success) return NextResponse.json({ error: "Invalid analytics events" }, { status: 400 })
 
-        // Insert page view into analytics_visits table
-        const { error } = await supabase
-            .from('analytics_visits')
-            .insert({
-                page_path,
-                visitor_id,
-                country,
-                city,
-                device_type: device_type || 'desktop',
-                browser,
-                os,
-                user_agent,
-                referrer,
-            });
+  const { visits, contentViews } = parsed.data
+  const country = request.headers.get("x-vercel-ip-country") || request.headers.get("x-country") || "Unknown"
+  const city = request.headers.get("x-vercel-ip-city") || request.headers.get("x-city") || null
 
-        if (error) {
-            console.error('Error inserting analytics:', error);
-            return NextResponse.json(
-                { error: 'Failed to track page view' },
-                { status: 500 }
-            );
-        }
+  const [saved] = await Promise.all([
+    visits.length
+      ? createPublicClient().from("analytics_visits").insert(
+          visits.map((visit) => ({ ...visit, device_type: visit.device_type || "desktop", country, city })),
+        )
+      : null,
+    incrementContentViews(contentViews),
+  ])
 
-        return NextResponse.json({ success: true });
-    } catch (error) {
-        console.error('Analytics tracking error:', error);
-        return NextResponse.json(
-            { error: 'Internal server error' },
-            { status: 500 }
-        );
-    }
+  if (saved?.error) {
+    console.error("[analytics] Could not save page visits:", saved.error.message)
+    return NextResponse.json({ error: "Failed to track page view" }, { status: 500 })
+  }
+
+  return NextResponse.json({ success: true })
 }

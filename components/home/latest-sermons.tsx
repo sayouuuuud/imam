@@ -1,6 +1,6 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import Link from "next/link"
-import { formatDistanceToNow } from "date-fns"
-import { ar } from "date-fns/locale"
+import { formatContentDate } from "@/lib/utils/content-date"
 import { ArrowLeft, Clock, Mic } from "lucide-react"
 
 interface Sermon {
@@ -20,7 +20,7 @@ function getSermonThumbnail(sermon: Sermon): string | null {
     if (!value) return null
     if (value.startsWith("http://") || value.startsWith("https://")) return value
     // مسارات B2 القديمة تُقدَّم عبر مسار التحميل
-    if (value.startsWith("uploads/")) return `/api/download?key=${encodeURIComponent(value)}`
+    if (value.startsWith("uploads/")) return publicUploadUrl(value)
     return null
 }
 
@@ -110,7 +110,7 @@ export function LatestSermons({ sermons }: LatestSermonsProps) {
                                         <div className="mt-auto pt-3 border-t border-border/60 flex items-center justify-between">
                                             <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                                                 <Clock className="w-3.5 h-3.5" />
-                                                {formatDistanceToNow(new Date(sermon.created_at), { addSuffix: true, locale: ar })}
+                                                {formatContentDate(sermon.created_at)}
                                             </span>
                                             <ArrowLeft className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:-translate-x-1 transition-all" />
                                         </div>

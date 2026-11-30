@@ -17,7 +17,7 @@ import { JourneyTimeline } from "@/components/about/journey-timeline"
 import { SheikhQuotesSection } from "@/components/about/sheikh-quotes-section"
 import { ImageWithFallback } from "@/components/ui/image-with-fallback"
 
-export const revalidate = 0
+export const revalidate = 600
 
 // Islamic Pattern Component
 const IslamicPattern = ({ className = "" }: { className?: string }) => (

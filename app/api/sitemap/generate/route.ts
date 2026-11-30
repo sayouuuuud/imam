@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
+import { hasEditorSession } from "@/lib/supabase/require-editor"
 
 /**
  * The old implementation built an XML string in memory and threw it away.
@@ -9,6 +10,8 @@ import { revalidatePath } from "next/cache"
  * next crawl gets fresh data.
  */
 export async function POST() {
+    if (!(await hasEditorSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
     try {
         revalidatePath("/sitemap.xml")
         revalidatePath("/robots.txt")

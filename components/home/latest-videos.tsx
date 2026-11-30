@@ -2,8 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { formatDistanceToNow } from "date-fns"
-import { ar } from "date-fns/locale"
+import { formatContentDate } from "@/lib/utils/content-date"
 import { ArrowLeft, Play, Clock, Film } from "lucide-react"
 
 interface Video {
@@ -118,7 +117,7 @@ export function LatestVideos({ videos }: LatestVideosProps) {
                                             </h3>
                                             <div className="flex items-center justify-between">
                                                 <span className="text-background/80 text-xs flex items-center gap-1.5">
-                                                    {formatDistanceToNow(new Date(video.created_at), { addSuffix: true, locale: ar })}
+                                                    {formatContentDate(video.created_at)}
                                                 </span>
                                                 <span className="w-7 h-7 rounded-full bg-background/15 flex items-center justify-center group-hover:bg-secondary transition-colors">
                                                     <ArrowLeft className="w-3.5 h-3.5 text-background group-hover:text-secondary-foreground group-hover:-translate-x-0.5 transition-all" />

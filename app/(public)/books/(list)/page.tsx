@@ -1,3 +1,4 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { createPublicClient } from "@/lib/supabase/public"
@@ -48,7 +49,7 @@ export default async function BooksPage({
         const encodedKey = url.searchParams.get('key')
         if (encodedKey) {
           const realKey = decodeURIComponent(encodedKey)
-          return `/api/download?key=${encodeURIComponent(realKey)}`
+          return publicUploadUrl(realKey)
         }
       } catch (e: any) {
         // failed
@@ -63,7 +64,7 @@ export default async function BooksPage({
         const uploadsIndex = pathParts.findIndex(part => part === 'uploads')
         if (uploadsIndex !== -1) {
           const realPath = pathParts.slice(uploadsIndex).join('/')
-          return `/api/download?key=${encodeURIComponent(realPath)}`
+          return publicUploadUrl(realPath)
         }
       } catch (e: any) {
         // failed

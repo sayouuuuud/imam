@@ -53,9 +53,6 @@ export async function GET(request: NextRequest) {
 
         const id = searchParams.get("id")
 
-        // Get client info for tracking
-        const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || request.headers.get('x-real-ip') || ''
-        const userAgent = request.headers.get('user-agent') || ''
 
         // --- Logic: Increment Download Count ---
         // Only count if it's a download (not inline view) and we have an ID
@@ -270,7 +267,7 @@ export async function GET(request: NextRequest) {
                     'Content-Type': 'application/pdf',
                     'Content-Length': (end - start + 1).toString(),
                     'Accept-Ranges': 'bytes',
-                    'Cache-Control': 'public, max-age=86400, immutable',
+                    'Cache-Control': inline ? 'public, max-age=86400, immutable' : 'private, no-store',
                     'Content-Disposition': disposition,
                     'Access-Control-Allow-Origin': '*',
                 }
@@ -297,8 +294,8 @@ export async function GET(request: NextRequest) {
 
             const responseHeaders: Record<string, string> = {
                 'Content-Type': 'application/pdf',
-                'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
-                'Cache-Control': 'public, max-age=86400',
+                'Content-Disposition': `${inline ? "inline" : "attachment"}; filename="${encodeURIComponent(filename)}"`,
+                'Cache-Control': inline ? 'public, max-age=86400' : 'private, no-store',
                 'Access-Control-Allow-Origin': '*',
             }
 

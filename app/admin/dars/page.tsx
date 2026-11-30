@@ -1,5 +1,6 @@
 "use client"
 
+import { refreshPublicContent } from "@/lib/refresh-public-content"
 import { useState, useEffect } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
@@ -15,7 +16,7 @@ import { FileUpload } from "@/components/admin/file-upload"
 import { Pagination } from "@/components/admin/pagination"
 import { CategorySelector } from "@/components/admin/category-selector"
 import { BookOpen, Plus, Eye, Search, Edit, Trash2, Loader2, CheckCircle, FileEdit } from "lucide-react"
-import { notifySearchEngines } from "@/lib/seo/indexnow-submit"
+import { submitUrlsToIndexNow } from "@/lib/seo/indexnow-submit"
 
 // Helper function to get thumbnail URL
 const getThumbnailUrl = (lesson: any) => {
@@ -446,12 +447,14 @@ export default function ManageDarsPage() {
       .single()
 
     if (!error) {
+
+      await refreshPublicContent("lessons")
       setIsAddModalOpen(false)
       resetForm()
       fetchLessons()
       if (inserted?.publish_status === "published") {
         const ident = inserted.slug || inserted.id
-        notifySearchEngines([`/dars/${ident}`, "/dars", "/"])
+        submitUrlsToIndexNow([`/dars/${ident}`, "/dars", "/"])
       }
     } else {
       alert("حدث خطأ أثناء الإضافة: " + error.message)
@@ -476,12 +479,14 @@ export default function ManageDarsPage() {
       .eq("id", editingLesson.id)
 
     if (!error) {
+
+      await refreshPublicContent("lessons")
       setIsEditModalOpen(false)
       setEditingLesson(null)
       fetchLessons()
       if (formData.publish_status === "published") {
         const ident = (editingLesson as any).slug || editingLesson.id
-        notifySearchEngines([`/dars/${ident}`, "/dars"])
+        submitUrlsToIndexNow([`/dars/${ident}`, "/dars"])
       }
     }
     setSubmitting(false)
@@ -526,14 +531,18 @@ export default function ManageDarsPage() {
 
     // 3. حذف السجل من قاعدة البيانات
     const { error } = await supabase.from("lessons").delete().eq("id", id)
-    if (!error) fetchLessons()
+    if (!error) {
+      await refreshPublicContent("lessons")
+      fetchLessons()
+    }
   }
 
   const toggleActive = async (id: string, currentStatus: boolean) => {
-    await supabase
+    const { error } = await supabase
       .from("lessons")
       .update({ is_active: !currentStatus })
       .eq("id", id)
+    if (!error) await refreshPublicContent("lessons")
     fetchLessons()
   }
 

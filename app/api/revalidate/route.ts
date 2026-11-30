@@ -1,64 +1,43 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 import { type NextRequest, NextResponse } from "next/server"
+import { z } from "zod"
+import { HOME_DATA_TAG } from "@/lib/public-cache"
+import { hasEditorSession } from "@/lib/supabase/require-editor"
 
-const DEFAULT_PATHS = [
-    "/",
-    "/about",
-    "/khutba",
-    "/dars",
-    "/articles",
-    "/books",
-    "/videos",
-    "/schedule",
-    "/projects",
-    "/contact",
-    "/search",
-    "/dars/fiqh",
-    "/dars/seerah",
-    "/sermons",
-]
-
-const SEO_ARTIFACTS = ["/sitemap.xml", "/robots.txt"]
-
-// Tags that cached data uses. Busting these forces the next request to refetch
-// `site_settings` / `seo_settings` from Supabase, which is what makes the
-// admin's SEO edits visible on the actual pages.
-const DEFAULT_TAGS = ["seo-settings", "site-settings"]
+const defaultPaths = ["/", "/about", "/khutba", "/dars", "/articles", "/books", "/videos", "/schedule", "/projects", "/contact", "/search", "/dars/fiqh", "/dars/seerah", "/sermons"]
+const seoPaths = ["/sitemap.xml", "/robots.txt"]
+const defaultTags = ["seo-settings", "site-settings"] as const
+const path = z.string().max(512).regex(/^\/(?!\/)[^?#\[\]\\\s]*$/u).refine((value) => {
+  try {
+    return decodeURIComponent(value).length < 1024
+  } catch {
+    return false
+  }
+})
+const bodySchema = z.object({
+  path: path.optional(),
+  paths: z.array(path).max(30).optional(),
+  tags: z.array(z.enum(defaultTags)).max(defaultTags.length).optional(),
+})
 
 export async function POST(request: NextRequest) {
-    try {
-        const body = await request.json().catch(() => ({}))
-        const paths: string[] | null = body.paths || (body.path ? [body.path] : null)
-        const tags: string[] | null = body.tags ?? null
+  if (!(await hasEditorSession())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
 
-        const targetPaths = paths && paths.length > 0 ? paths : DEFAULT_PATHS
-        const dedupedPaths = Array.from(new Set([...targetPaths, ...SEO_ARTIFACTS]))
+  const body = bodySchema.safeParse(await request.json().catch(() => null))
+  if (!body.success) {
+    return NextResponse.json({ error: "Invalid cache targets" }, { status: 400 })
+  }
 
-        for (const p of dedupedPaths) {
-            try {
-                revalidatePath(p)
-            } catch (err) {
-                console.warn("[v0] Failed to revalidate path", p, err)
-            }
-        }
+  const { path, paths, tags } = body.data
+  const requestedPaths = paths?.length ? paths : path ? [path] : tags?.length ? [] : defaultPaths
+  const targetPaths = [...new Set([...requestedPaths, ...seoPaths])]
+  const targetTags = new Set<string>(tags?.length ? tags : defaultTags)
+  if (requestedPaths.includes("/")) targetTags.add(HOME_DATA_TAG)
 
-        const targetTags = tags && tags.length > 0 ? tags : DEFAULT_TAGS
-        for (const t of targetTags) {
-            try {
-                revalidateTag(t)
-            } catch (err) {
-                console.warn("[v0] Failed to revalidate tag", t, err)
-            }
-        }
+  for (const tag of targetTags) revalidateTag(tag, { expire: 0 })
+  for (const target of targetPaths) revalidatePath(target)
 
-        return NextResponse.json({
-            success: true,
-            message: `Revalidated ${dedupedPaths.length} paths and ${targetTags.length} tags`,
-            paths: dedupedPaths,
-            tags: targetTags,
-        })
-    } catch (error) {
-        console.error("[v0] Revalidate error:", error)
-        return NextResponse.json({ error: "Failed to revalidate" }, { status: 500 })
-    }
+  return NextResponse.json({ success: true, paths: targetPaths, tags: [...targetTags] })
 }

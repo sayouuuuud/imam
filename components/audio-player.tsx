@@ -1,5 +1,6 @@
 "use client"
 
+import { isPublicB2FileUrl, publicUploadUrl } from "@/lib/utils/public-media"
 import { useState, useRef, useEffect } from "react"
 import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Clock, Headphones, Loader2 } from "lucide-react"
 
@@ -13,9 +14,8 @@ interface AudioPlayerProps {
 }
 
 export function AudioPlayer({ src, title, className, initialDuration, audioId, table }: AudioPlayerProps) {
-    // Always use the proxy API which handles both regular and split files seamlessly
-    // The API now acts as a "Virtual File System" supporting Range Requests
-    const audioUrl = `/api/download-audio?url=${encodeURIComponent(src || '')}`
+    const publicUrl = publicUploadUrl(src || "")
+    const audioUrl = isPublicB2FileUrl(publicUrl) ? publicUrl : `/api/download-audio?url=${encodeURIComponent(src || "")}`
 
     const audioRef = useRef<HTMLAudioElement>(null)
 
@@ -164,6 +164,7 @@ export function AudioPlayer({ src, title, className, initialDuration, audioId, t
             <audio
                 ref={audioRef}
                 src={audioUrl}
+                preload="none"
                 onTimeUpdate={onTimeUpdate}
                 onLoadedMetadata={onLoadedMetadata}
                 onPlay={onPlay}

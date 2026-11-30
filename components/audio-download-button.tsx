@@ -47,8 +47,8 @@ export function AudioDownloadButton({
 
             // Always use the download-audio API which handles both regular and split files
             // This also helps avoid CORS issues by proxying the request
-            // Add timestamp to prevent caching, and explicit download flag
-            const downloadUrl = `/api/download-audio?url=${encodeURIComponent(audioUrl)}&filename=${encodeURIComponent(title)}&t=${Date.now()}${trackingParams}&download=true`
+            // The explicit download response opts out of caching.
+            const downloadUrl = `/api/download-audio?url=${encodeURIComponent(audioUrl)}&filename=${encodeURIComponent(title)}${trackingParams}&download=true`
 
             console.log('🔽 Starting audio download from:', downloadUrl)
 

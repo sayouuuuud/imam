@@ -1,3 +1,4 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
 import { ChevronLeft, Calendar, Clock, Eye, Play } from "lucide-react"
@@ -147,7 +148,7 @@ const getYouTubeVideoId = (url: string | null): string | null => {
 
 const getThumbnailUrl = (video: any) => {
   if (video.thumbnail?.startsWith("uploads/")) {
-    return `/api/download?key=${encodeURIComponent(video.thumbnail)}`
+    return publicUploadUrl(video.thumbnail)
   }
   if (video.source === "youtube" && video.url) {
     const videoId = getYouTubeVideoId(video.url)

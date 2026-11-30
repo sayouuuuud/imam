@@ -1,70 +1,54 @@
-'use client';
+"use client"
 
-import { useEffect, Suspense } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { useEffect, useRef } from "react"
+import { usePathname } from "next/navigation"
+import { flushAnalytics, queuePageVisit } from "@/lib/analytics-queue"
 
-function AnalyticsTrackerContent() {
-    const pathname = usePathname();
-    const searchParams = useSearchParams();
-
-    useEffect(() => {
-        // Track page view only if it's not admin/api
-        if (pathname?.startsWith('/admin') || pathname?.startsWith('/api')) {
-            return;
-        }
-
-        const trackPageView = async () => {
-            try {
-                // Get visitor ID from localStorage or create new one
-                let visitorId = localStorage.getItem('visitor_id');
-                if (!visitorId) {
-                    visitorId = `visitor_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-                    localStorage.setItem('visitor_id', visitorId);
-                }
-
-                // Detect device type
-                const deviceType = /mobile/i.test(navigator.userAgent) ? 'mobile' :
-                    /tablet/i.test(navigator.userAgent) ? 'tablet' : 'desktop';
-
-                // Get browser and OS info
-                const userAgent = navigator.userAgent;
-                const browser = getBrowser(userAgent);
-                const os = getOS(userAgent);
-
-                // Send analytics data
-                await fetch('/api/analytics/page-view', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        page_path: pathname,
-                        visitor_id: visitorId,
-                        device_type: deviceType,
-                        browser,
-                        os,
-                        user_agent: userAgent,
-                        referrer: document.referrer || null,
-                    }),
-                });
-            } catch (error) {
-                // Silently fail - don't break the page
-                console.error('Analytics tracking failed:', error);
-            }
-        };
-
-        trackPageView();
-    }, [pathname, searchParams]);
-
-    return null;
-}
+let visitorId: string | null = null
 
 export function AnalyticsTracker() {
-    return (
-        <Suspense fallback={null}>
-            <AnalyticsTrackerContent />
-        </Suspense>
-    );
+  const pathname = usePathname()
+  const lastPath = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!pathname || pathname === lastPath.current) return
+    lastPath.current = pathname
+    if (pathname.startsWith("/admin") || pathname.startsWith("/api")) return
+
+    if (!visitorId) {
+      try {
+        visitorId = localStorage.getItem("visitor_id")?.slice(0, 128) || crypto.randomUUID()
+        localStorage.setItem("visitor_id", visitorId)
+      } catch {
+        visitorId = crypto.randomUUID()
+      }
+    }
+
+    const userAgent = navigator.userAgent
+    queuePageVisit({
+      page_path: pathname.slice(0, 2048),
+      visitor_id: visitorId,
+      device_type: /tablet|ipad/i.test(userAgent) ? "tablet" : /mobile/i.test(userAgent) ? "mobile" : "desktop",
+      browser: getBrowser(userAgent),
+      os: getOS(userAgent),
+      user_agent: userAgent.slice(0, 512),
+      referrer: document.referrer.slice(0, 2048) || null,
+    })
+  }, [pathname])
+
+  useEffect(() => {
+    const flushWhenHidden = () => {
+      if (document.visibilityState === "hidden") flushAnalytics()
+    }
+    document.addEventListener("visibilitychange", flushWhenHidden)
+    window.addEventListener("pagehide", flushAnalytics)
+    return () => {
+      document.removeEventListener("visibilitychange", flushWhenHidden)
+      window.removeEventListener("pagehide", flushAnalytics)
+    }
+  }, [])
+
+  return null
 }
 
 function getBrowser(userAgent: string): string {

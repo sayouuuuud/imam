@@ -116,7 +116,7 @@ export async function GET() {
     <atom:link href="${SITE_URL}/feed.xml" rel="self" type="application/rss+xml" />
     <description>أحدث الخطب والدروس والمقالات من الموقع الرسمي للشيخ السيد مراد سلامة</description>
     <language>ar</language>
-    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+    ${latest[0] ? `<lastBuildDate>${latest[0].pubDate}</lastBuildDate>` : ""}
     <ttl>60</ttl>
 ${latest
   .map(

@@ -1,3 +1,4 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import type React from "react"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
@@ -32,7 +33,7 @@ const getAppearanceSettings = unstable_cache(
     }
   },
   ["appearance_settings_v2"],
-  { revalidate: 300 }
+  { revalidate: 3600, tags: ["public-navigation"] }
 )
 
 // Cache navbar items
@@ -59,7 +60,7 @@ const getNavbarItems = unstable_cache(
     }
   },
   ["navbar_items"],
-  { revalidate: 300 }
+  { revalidate: 3600, tags: ["public-navigation"] }
 )
 
 export default async function PublicLayout({
@@ -79,7 +80,7 @@ export default async function PublicLayout({
     if (path.startsWith('uploads/') || path.startsWith('/uploads/')) {
       return path.startsWith('/') ? path : `/${path}`
     }
-    return `/api/download?key=${encodeURIComponent(path)}`
+    return publicUploadUrl(path)
   }
 
   const logoUrl = resolveLogo(appearance.site_logo_path)

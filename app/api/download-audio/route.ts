@@ -46,20 +46,16 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'URL required' }, { status: 400 })
         }
 
-        const supabase = await createClient()
         const id = searchParams.get("id")
         const table = searchParams.get("table") || "lessons"
-
-        // Get client info for tracking
-        const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || request.headers.get('x-real-ip') || ''
-        const userAgent = request.headers.get('user-agent') || ''
 
         // --- Logic: Increment Download Counts ---
         // ONLY valid if 'download=true' is present to distinguish from streaming
         const isDownloadAction = searchParams.get('download') === 'true'
 
-        if (id && isDownloadAction) {
+        if (id && isDownloadAction && ['lessons', 'sermons'].includes(table)) {
             try {
+                const supabase = await createClient()
                 const { error } = await supabase.rpc('increment_downloads', { row_id: id, table_name: table })
 
                 if (error) {
@@ -304,7 +300,7 @@ export async function GET(request: NextRequest) {
                 'Content-Type': finalContentType,
                 'Content-Length': (end - start + 1).toString(),
                 'Accept-Ranges': 'bytes',
-                'Cache-Control': 'public, max-age=86400, immutable',
+                'Cache-Control': isDownloadAction ? 'private, no-store' : 'public, max-age=86400, immutable',
                 'Content-Disposition': `inline; filename="${encodeURIComponent(filename)}"`, // Explicit inline
             }
 

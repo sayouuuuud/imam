@@ -203,11 +203,12 @@ export default function SEOManagementPage() {
       // Without this, admins were seeing stale metadata and thought the
       // tool "didn't work".
       try {
-        await fetch("/api/revalidate", {
+        const response = await fetch("/api/revalidate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ tags: ["seo-settings", "site-settings"] }),
         })
+        if (!response.ok) throw new Error("Could not refresh the SEO cache")
       } catch (err) {
         console.warn("[v0] Revalidate after save failed:", err)
       }
@@ -239,7 +240,7 @@ export default function SEOManagementPage() {
       // Bust metadata cache so the new per-page title/description shows up
       // immediately, and revalidate the specific path too.
       try {
-        await fetch("/api/revalidate", {
+        const response = await fetch("/api/revalidate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -247,6 +248,7 @@ export default function SEOManagementPage() {
             tags: ["seo-settings"],
           }),
         })
+        if (!response.ok) throw new Error("Could not refresh the page SEO cache")
       } catch (err) {
         console.warn("[v0] Revalidate after page SEO save failed:", err)
       }
@@ -259,8 +261,18 @@ export default function SEOManagementPage() {
 
   async function deletePageSEO(id: string) {
     if (!confirm("هل أنت متأكد من حذف إعدادات SEO لهذه الصفحة؟")) return
-    await supabase.from("seo_settings").delete().eq("id", id)
-    setMessage("تم حذف إعدادات SEO بنجاح")
+    const pagePath = pageSEOList.find((page) => page.id === id)?.page_path
+    const { error } = await supabase.from("seo_settings").delete().eq("id", id)
+    if (error) {
+      setMessage("حدث خطأ أثناء حذف إعدادات SEO")
+      return
+    }
+    const response = await fetch("/api/revalidate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: pagePath ? [pagePath] : [], tags: ["seo-settings"] }),
+    }).catch(() => null)
+    setMessage(response?.ok ? "تم حذف إعدادات SEO بنجاح" : "تم الحذف، لكن تعذّر تحديث الكاش فورًا")
     loadPageSEO()
   }
 
@@ -300,7 +312,7 @@ export default function SEOManagementPage() {
 
   async function clearCache() {
     try {
-      await fetch("/api/revalidate", {
+      const response = await fetch("/api/revalidate", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -309,6 +321,7 @@ export default function SEOManagementPage() {
           paths: ["/", "/khutba", "/dars", "/articles", "/books", "/videos", "/about"],
         }),
       })
+      if (!response.ok) throw new Error("Could not clear the cache")
       setMessage("تم مسح الكاش بنجاح! قد يستغرق التحديث بضع ثوانٍ.")
     } catch (error) {
       setMessage("حدث خطأ أثناء مسح الكاش")
@@ -318,7 +331,8 @@ export default function SEOManagementPage() {
   async function generateSitemap() {
     try {
       setMessage("جاري إنشاء خريطة الموقع...")
-      await fetch("/api/sitemap/generate", { method: "POST" })
+      const response = await fetch("/api/sitemap/generate", { method: "POST" })
+      if (!response.ok) throw new Error("Could not refresh the sitemap")
       setMessage("تم إنشاء خريطة الموقع بنجاح!")
     } catch (error) {
       setMessage("حدث خطأ أثناء إنشاء خريطة الموقع")

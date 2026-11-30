@@ -1,3 +1,4 @@
+import { publicUploadUrl } from "@/lib/utils/public-media"
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
 import { permanentRedirect, notFound } from "next/navigation"
@@ -85,9 +86,9 @@ function getPrimaryImageUrl(thumbnail: string | null, featuredImage: string | nu
   const isThumbnailPlaceholder = !thumbnail || thumbnail.includes('placeholder')
 
   if (!isFeaturedPlaceholder) {
-    return featuredImage?.startsWith('uploads/') ? `/api/download?key=${encodeURIComponent(featuredImage)}` : featuredImage || null
+    return featuredImage?.startsWith('uploads/') ? publicUploadUrl(featuredImage) : featuredImage || null
   } else if (!isThumbnailPlaceholder) {
-    return thumbnail?.startsWith('uploads/') ? `/api/download?key=${encodeURIComponent(thumbnail)}` : thumbnail || null
+    return thumbnail?.startsWith('uploads/') ? publicUploadUrl(thumbnail) : thumbnail || null
   } else {
     return null
   }
@@ -104,7 +105,7 @@ function formatDate(dateString: string) {
 
 function processImageUrl(url: string | null | undefined): string | undefined {
   if (!url) return undefined
-  return url.startsWith('uploads/') ? `/api/download?key=${encodeURIComponent(url)}` : url
+  return url.startsWith('uploads/') ? publicUploadUrl(url) : url
 }
 
 export default async function ArticleDetailPage({ params }: PageProps) {
