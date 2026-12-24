@@ -15,6 +15,24 @@ import { sanitizeContent } from "../lib/seo/sanitize-content.ts"
 import { topicWords, topicScore, topicTitleKey } from "../lib/seo/related.ts"
 // @ts-ignore TS5097
 import { collectSitemapChunk, sitemapIndex, sitemapUrls } from "../lib/seo/sitemap-xml.ts"
+// @ts-ignore TS5097
+import { publicImageKey, publicImageOrigin } from "../lib/utils/public-image.ts"
+
+test("only proxies this site's public image keys without user-controlled hosts or queries", () => {
+  const key = "szQwg5qojbFt12345678"
+  assert.equal(publicImageKey(`https://utfs.io/f/${key}`), key)
+  assert.equal(publicImageKey(`https://luvoqptxdn.ufs.sh/f/${key}`), key)
+  assert.equal(publicImageOrigin(key), `https://luvoqptxdn.ufs.sh/f/${key}`)
+  for (const url of [
+    `https://utfs.io.evil.example/f/${key}`,
+    `https://evil.example@utfs.io/f/${key}`,
+    `https://utfs.io/f/${key}?token=private`,
+    `http://utfs.io/f/${key}`,
+    `https://utfs.io/f/otheraccount12345678`,
+    `https://utfs.io/f/${key}/extra`,
+  ]) assert.equal(publicImageKey(url), null)
+  assert.equal(publicImageOrigin("../../private"), null)
+})
 
 test("cleans HTML, entities and scripts without joining adjacent words", () => {
   assert.equal(cleanSeoText("<p>فضل&nbsp;اليتيم</p><p>ثواب &#160; الكافل</p><script>bad()</script>"), "فضل اليتيم ثواب الكافل")

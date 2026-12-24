@@ -2,6 +2,7 @@ import { publicUploadUrl } from "@/lib/utils/public-media"
 import Link from "next/link"
 import { formatContentDate } from "@/lib/utils/content-date"
 import { ArrowLeft, Clock, Mic } from "lucide-react"
+import { ResponsiveImage } from "@/components/ui/responsive-image"
 
 interface Sermon {
     id: string
@@ -80,9 +81,11 @@ export function LatestSermons({ sermons }: LatestSermonsProps) {
                                     {/* Header — نفس الشكل والأبعاد سواء فيه صورة أو لا */}
                                     <div className="aspect-[16/10] bg-primary relative overflow-hidden flex items-center justify-center">
                                         {thumbnail ? (
-                                            <img
+                                            <ResponsiveImage
                                                 src={thumbnail || "/placeholder.svg"}
                                                 alt={sermon.title}
+                                                fill
+                                                sizes="(max-width: 767px) 90vw, (max-width: 1023px) 50vw, 320px"
                                                 loading="lazy"
                                                 className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                             />
