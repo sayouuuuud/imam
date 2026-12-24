@@ -1,3 +1,4 @@
+import { PublicImage } from "@/components/ui/public-image"
 import { publicUploadUrl } from "@/lib/utils/public-media"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -199,7 +200,7 @@ export default async function DarsPage() {
                 <div className="md:w-1/3 bg-primary/5 p-8 flex flex-col justify-center border-l border-border relative overflow-hidden">
                   {featuredFiqh.thumbnail_path && (
                     <div className="mb-4 rounded-xl overflow-hidden">
-                      <img
+                      <PublicImage
                         src={getThumbnailUrl(featuredFiqh)}
                         alt={featuredFiqh.title}
                         className="w-full h-40 object-cover"
@@ -239,7 +240,7 @@ export default async function DarsPage() {
                       <Link href={contentPath("dars", lesson.slug, lesson.id)} className="flex items-center gap-4 flex-1">
                         {lesson.thumbnail_path ? (
                           <div className="w-10 h-10 rounded-full overflow-hidden">
-                            <img
+                            <PublicImage
                               src={getThumbnailUrl(lesson)}
                               alt={lesson.title}
                               className="w-full h-full object-cover"
@@ -319,7 +320,7 @@ export default async function DarsPage() {
                 <div className="md:w-1/3 bg-primary/5 p-8 flex flex-col justify-center border-l border-border relative overflow-hidden">
                   {featuredSeerah.thumbnail_path && (
                     <div className="mb-4 rounded-xl overflow-hidden">
-                      <img
+                      <PublicImage
                         src={getThumbnailUrl(featuredSeerah)}
                         alt={featuredSeerah.title}
                         className="w-full h-40 object-cover"
@@ -359,7 +360,7 @@ export default async function DarsPage() {
                       <Link href={contentPath("dars", lesson.slug, lesson.id)} className="flex items-center gap-4 flex-1">
                         {lesson.thumbnail_path ? (
                           <div className="w-10 h-10 rounded-full overflow-hidden">
-                            <img
+                            <PublicImage
                               src={getThumbnailUrl(lesson)}
                               alt={lesson.title}
                               className="w-full h-full object-cover"
@@ -433,7 +434,7 @@ export default async function DarsPage() {
                   <Link href={contentPath("dars", lesson.slug, lesson.id)} className="block">
                     {lesson.thumbnail_path && (
                       <div className="aspect-video overflow-hidden rounded-t-xl">
-                        <img
+                        <PublicImage
                           src={getThumbnailUrl(lesson)}
                           alt={lesson.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

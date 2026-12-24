@@ -1,3 +1,4 @@
+import { PublicImage } from "@/components/ui/public-image"
 import Link from "next/link"
 import { formatDistanceToNow } from "date-fns"
 import { ar } from "date-fns/locale"
@@ -59,7 +60,7 @@ export function LatestArticles({ articles }: LatestArticlesProps) {
                   {/* Thumbnail */}
                   <div className="aspect-video bg-primary/10 relative overflow-hidden">
                     {article.primaryImageUrl ? (
-                      <img
+                      <PublicImage
                         src={article.primaryImageUrl}
                         alt={article.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

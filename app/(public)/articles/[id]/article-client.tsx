@@ -1,5 +1,7 @@
 "use client"
 
+import { PublicImage } from "@/components/ui/public-image"
+
 import { ShareButtons } from "@/components/share-buttons"
 import { SafeHtml } from "@/components/ui/safe-html"
 import { AudioPlayer } from "@/components/audio-player"
@@ -135,7 +137,7 @@ export default function ArticleClient({
         {/* Author Card */}
         <div className="bg-card rounded-xl p-6 border border-border shadow-sm text-center">
           <div className="w-24 h-24 mx-auto rounded-full bg-gray-200 dark:bg-gray-700 mb-4 overflow-hidden border-4 border-white dark:border-gray-600 shadow-lg">
-            <img
+            <PublicImage
               alt="صورة الكاتب"
               className="w-full h-full object-cover"
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuD93NFhPvk_9GOC6WYioUfVJ91vtVgcYdlZFAfn006RA6u4jXb8fkV5Ji5uFjaqSO6TpA4T80XjB-tMwFFBOKZdQLs2W6N8gFottatEJYfWrKNSwlkJCpqi_j4L54KiFGH6OeRCCSLMhXx77n28XyX5hXyLflQGxmIe41hKa6Sftu3dkmT5DDYa4ZeV-rSnRBsuFxcYO8JxzEnpP36S5ZYHbnGObS3i8NzTTR8d8VjgCYEKgFh40ILXoyT95U7LZCzepdMXYWbqRw2L/"
@@ -175,7 +177,7 @@ export default function ArticleClient({
                       </span>
                     </div>
                     {relatedArticle.featuredImageUrl ? (
-                      <img
+                      <PublicImage
                         src={relatedArticle.featuredImageUrl}
                         alt={relatedArticle.title}
                         className="w-full h-full object-cover"

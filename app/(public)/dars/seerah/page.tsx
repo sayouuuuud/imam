@@ -1,3 +1,4 @@
+import { PublicImage } from "@/components/ui/public-image"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { createPublicClient } from "@/lib/supabase/public"
@@ -64,7 +65,7 @@ export default async function SeerahLessonsPage() {
         href={contentPath("dars", lesson.slug, lesson.id)}
         className="group bg-surface rounded-xl shadow-sm hover:shadow-lg border border-border transition-all duration-300 overflow-hidden" >
         {lesson.thumbnail_path && (<div className="aspect-video overflow-hidden">
-          <img src={lesson.thumbnail_path || "/placeholder.svg"}
+          <PublicImage src={lesson.thumbnail_path || "/placeholder.svg"}
             alt={lesson.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         </div>

@@ -1,3 +1,4 @@
+import { PublicImage } from "@/components/ui/public-image"
 import type { Metadata } from "next"
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
@@ -237,7 +238,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                           href={contentPath("books", book.slug, book.id)}
                           className="flex gap-4 bg-card p-4 rounded-xl border border-border hover:border-primary transition-colors"
                         >
-                          <img
+                          <PublicImage
                             src={book.cover_image_path || "/placeholder.svg?height=120&width=80&query=islamic book"}
                             alt={book.title}
                             className="w-16 h-24 object-cover rounded-lg"

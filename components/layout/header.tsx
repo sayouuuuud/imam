@@ -1,5 +1,7 @@
 "use client"
 
+import { PublicImage } from "@/components/ui/public-image"
+
 import { publicUploadUrl } from "@/lib/utils/public-media"
 import type React from "react"
 import Link from "next/link"
@@ -245,7 +247,7 @@ export function Header({ initialLogo, initialDarkLogo, initialNavLinks }: Header
           <div className="flex justify-between h-[74px] items-center">
             <Link href="/" className="flex items-center group relative h-[74px]">
               {logoPath && !imgError ? (
-                <img
+                <PublicImage
                   src={resolvePreviewSrc(logoPath)}
                   alt="شعار الموقع"
                   className="h-12 md:h-14 object-contain dark:hidden"
@@ -253,7 +255,7 @@ export function Header({ initialLogo, initialDarkLogo, initialNavLinks }: Header
                 />
               ) : null}
               {darkLogoPath && !imgError ? (
-                <img
+                <PublicImage
                   src={resolvePreviewSrc(darkLogoPath)}
                   alt="شعار الموقع"
                   className="h-12 md:h-14 w-auto md:w-[250px] object-contain hidden dark:block"
@@ -261,7 +263,7 @@ export function Header({ initialLogo, initialDarkLogo, initialNavLinks }: Header
                 />
               ) : null}
               {(!logoPath && !darkLogoPath) || imgError ? (
-                <img
+                <PublicImage
                   src="/logo.png"
                   alt="شعار الموقع"
                   className="h-12 md:h-14 object-contain w-max"

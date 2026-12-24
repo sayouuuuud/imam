@@ -1,3 +1,4 @@
+import { PublicImage } from "@/components/ui/public-image"
 import { publicUploadUrl } from "@/lib/utils/public-media"
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
@@ -229,7 +230,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
             {primaryImageUrl && (
               <div className="px-4 md:px-0 mb-8">
                 <div className="rounded-2xl overflow-hidden shadow-lg">
-                  <img
+                  <PublicImage
                     src={primaryImageUrl}
                     alt={article.title}
                     className="w-full h-96 object-cover"

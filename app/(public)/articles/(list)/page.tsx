@@ -1,3 +1,4 @@
+import { PublicImage } from "@/components/ui/public-image"
 import { publicUploadUrl } from "@/lib/utils/public-media"
 import type { Metadata } from "next"
 import { createPublicClient } from "@/lib/supabase/public"
@@ -171,7 +172,7 @@ export default async function ArticlesPage({
                       {/* Thumbnail - Now properly displays actual images */}
                       <div className="aspect-video overflow-hidden bg-gradient-to-br from-primary/10 to-secondary/10">
                         {imagePath ? (
-                          <img
+                          <PublicImage
                             src={imagePath}
                             alt={article.title}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

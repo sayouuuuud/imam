@@ -1,5 +1,7 @@
 "use client"
 
+import { PublicImage } from "@/components/ui/public-image"
+
 import { publicUploadUrl } from "@/lib/utils/public-media"
 import type React from "react"
 import Link from "next/link"
@@ -183,14 +185,14 @@ export function Footer() {
           {/* Logo & Description */} <div className="space-y-4">
             <div className="flex items-center gap-3">
               {logoPath ? (
-                <img
+                <PublicImage
                   src={logoPath}
                   alt="شعار الموقع"
                   className="h-12 object-contain dark:hidden"
                 />
               ) : null}
               {darkLogoPath ? (
-                <img
+                <PublicImage
                   src={darkLogoPath}
                   alt="شعار الموقع"
                   className="h-12 object-contain hidden dark:block"

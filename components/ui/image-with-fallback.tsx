@@ -1,5 +1,7 @@
 "use client"
 
+import { PublicImage } from "@/components/ui/public-image"
+
 import { useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 
@@ -68,7 +70,7 @@ export function ImageWithFallback({
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       )}
-      <img
+      <PublicImage
         src={currentSrc}
         alt={alt}
         className={showLoading && isLoading ? "hidden" : className}
