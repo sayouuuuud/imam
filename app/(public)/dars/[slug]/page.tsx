@@ -1,7 +1,7 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
 import { ChevronLeft, Clock, Eye, Play, BookOpen, History, School } from "lucide-react"
-import { SafeHtml } from "@/components/ui/safe-html"
+import { ServerRichContent } from "@/components/ui/server-rich-content"
 import { BookCoverImage } from "@/components/book-cover-image"
 import { AudioPlayer } from "@/components/audio-player"
 import { SheikhProfileCard } from "@/components/sheikh-profile-card"
@@ -10,8 +10,11 @@ import { LessonInteractions } from "@/components/lessons/lesson-interactions"
 import { ViewTracker } from "@/components/view-tracker"
 import { stripHtml } from "@/lib/utils/strip-html"
 import { getLessonOgImage } from "@/lib/utils/og-images"
+import { seoDescription, seoTitle } from "@/lib/seo/description"
+import { decodePathSegment } from "@/lib/seo/paths"
 import { Metadata } from "next"
 import { JsonLd } from "@/components/json-ld"
+import { RelatedByTopic } from "@/components/related-by-topic"
 import { generateArticleSchema, generateVideoSchema, generateAudioSchema, generateBreadcrumbSchema, formatDurationToISO } from "@/lib/schema-generator"
 import { permanentRedirect, notFound } from "next/navigation"
 
@@ -21,7 +24,7 @@ interface PageProps {
 
 // Revalidate the cached page at most once an hour instead of rendering (and
 // hitting Supabase) on every request.
-export const revalidate = 3600
+export const revalidate = 300
 
 export async function generateStaticParams() {
     const supabase = createPublicClient()
@@ -29,6 +32,7 @@ export async function generateStaticParams() {
         .from("lessons")
         .select("slug")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .not("slug", "is", null)
         .order("created_at", { ascending: false })
         .limit(100)
@@ -37,34 +41,37 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-    const { slug } = await params
+    const { slug: rawSlug } = await params
+    const slug = decodePathSegment(rawSlug)
     const supabase = createPublicClient()
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
 
-    const query = supabase.from("lessons").select("title, description, thumbnail, thumbnail_path")
+    const query = supabase.from("lessons").select("title, description, content, thumbnail, thumbnail_path, slug").eq("publish_status", "published").or("is_active.is.null,is_active.eq.true")
     if (isUuid) {
         query.eq("id", slug)
     } else {
-        query.eq("slug", decodeURIComponent(slug))
+        query.eq("slug", slug)
     }
 
-    const { data: lesson } = await query.single()
+    const { data: lesson, error } = await query.maybeSingle()
+    if (error) throw new Error("Unable to load lesson metadata")
 
     if (!lesson) return { title: "الدرس غير موجود", robots: { index: false, follow: false } }
 
     const ogImage = getLessonOgImage(lesson)
+    const description = seoDescription(lesson.title, lesson.description, lesson.content)
     const canonicalPath = `/dars/${lesson.slug || slug}`
 
     return {
-        title: `${lesson.title} | الشيخ السيد مراد سلامة`,
-        description: lesson.description ? lesson.description.replace(/<[^>]*>/g, '').slice(0, 160) : undefined,
+        title: seoTitle(lesson.title),
+        description,
         alternates: {
             canonical: canonicalPath,
         },
         openGraph: {
             title: lesson.title,
-            description: lesson.description ? lesson.description.replace(/<[^>]*>/g, '').slice(0, 160) : undefined,
+            description,
             images: [ogImage],
             type: "article",
             url: canonicalPath,
@@ -72,7 +79,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         twitter: {
             card: "summary_large_image",
             title: lesson.title,
-            description: lesson.description ? lesson.description.replace(/<[^>]*>/g, '').slice(0, 160) : undefined,
+            description,
             images: [ogImage.url],
         },
     }
@@ -142,19 +149,21 @@ const parseDurationToSeconds = (durationStr: string | null | undefined): number 
 }
 
 export default async function DarsDetailPage({ params }: PageProps) {
-    const { slug } = await params
+    const { slug: rawSlug } = await params
+    const slug = decodePathSegment(rawSlug)
     const supabase = createPublicClient()
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
 
     // Fetch lesson
-    const lessonQuery = supabase.from("lessons").select("*").eq("publish_status", "published");
+    const lessonQuery = supabase.from("lessons").select("*").eq("publish_status", "published").or("is_active.is.null,is_active.eq.true");
     if (isUuid) {
         lessonQuery.eq("id", slug);
     } else {
-        lessonQuery.eq("slug", decodeURIComponent(slug));
+        lessonQuery.eq("slug", slug);
     }
-    const { data: lesson } = await lessonQuery.single();
+    const { data: lesson, error } = await lessonQuery.maybeSingle();
+    if (error) throw new Error("Unable to load lesson");
 
     if (!lesson) {
         notFound()
@@ -169,6 +178,7 @@ export default async function DarsDetailPage({ params }: PageProps) {
     const { data: relatedLessonsData } = await supabase.from("lessons")
         .select("id, slug, title, thumbnail_path, created_at, views_count, lesson_type")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .neq("id", lesson.id)
         .order("created_at", { ascending: false })
         .limit(4);
@@ -193,7 +203,7 @@ export default async function DarsDetailPage({ params }: PageProps) {
         description: lesson.description ? stripHtml(lesson.description) : lesson.title,
         url: `/dars/${lesson.slug || lesson.id}`,
         uploadDate: lesson.created_at,
-        thumbnail: thumbnailPath ? (thumbnailPath.startsWith('http') ? thumbnailPath : `https://elsayedmourad.com${thumbnailPath}`) : 'https://elsayedmourad.com/video-thumbnail.png',
+        thumbnail: thumbnailPath ? (thumbnailPath.startsWith('http') ? thumbnailPath : `https://elsayedmourad.com${thumbnailPath}`) : 'https://elsayedmourad.com/og-default.jpg',
         contentUrl: !lesson.youtube_url && audioUrl ? (audioUrl.startsWith('http') ? audioUrl : `https://elsayedmourad.com${audioUrl}`) : undefined,
         embedUrl: lesson.youtube_url ? `https://www.youtube.com/embed/${lesson.youtube_url.split("v=")[1]?.split("&")[0] || lesson.youtube_url.split("/").pop()}` : undefined,
         duration: formatDurationToISO(lesson.duration),
@@ -327,7 +337,7 @@ export default async function DarsDetailPage({ params }: PageProps) {
                                 id="lesson-content"
                                 className="prose prose-lg dark:prose-invert prose-headings:font-display prose-p:font-serif prose-p:text-foreground max-w-none bg-card p-6 md:p-12 rounded-none md:rounded-2xl border-0 md:border border-border shadow-none md:shadow-sm prose-blockquote:border-r-4 prose-blockquote:border-secondary prose-blockquote:bg-secondary/5 prose-blockquote:text-foreground prose-blockquote:font-serif prose-blockquote:text-xl prose-blockquote:leading-relaxed prose-blockquote:p-4 prose-blockquote:rounded-l-lg prose-blockquote:not-italic prose-blockquote:my-8 prose-strong:text-foreground prose-strong:font-bold prose-em:text-foreground prose-ul:text-foreground prose-ol:text-foreground prose-li:text-foreground prose-li:mb-1 prose-a:text-primary prose-a:underline hover:prose-a:no-underline [&_.quran-verse]:text-foreground [&_.quran-verse_p]:text-foreground [&_.quran-verse_footer]:text-muted-foreground overflow-x-hidden break-words [overflow-wrap:anywhere]"
                             >
-                                <SafeHtml html={lesson.content} />
+                                <ServerRichContent html={lesson.content} />
                             </article>
                         )}
 
@@ -338,7 +348,7 @@ export default async function DarsDetailPage({ params }: PageProps) {
                                     <span className="w-1 h-7 bg-primary rounded-full"></span>
                                     نص الدرس
                                 </h2>
-                                <SafeHtml
+                                <ServerRichContent
                                     html={lesson.transcript}
                                     className="prose prose-lg dark:prose-invert max-w-none prose-headings:font-display prose-p:font-serif prose-p:text-foreground prose-p:leading-relaxed overflow-x-hidden break-words [overflow-wrap:anywhere]"
                                 />
@@ -403,6 +413,7 @@ export default async function DarsDetailPage({ params }: PageProps) {
                             </div>
                         )}
 
+                        <RelatedByTopic title={lesson.title} kind="lessons" id={lesson.id} />
                         <NewsletterCard />
                     </div>
                 </div>

@@ -15,9 +15,9 @@ import { ScrollAnimation } from "@/components/ui/scroll-animation"
 import { unstable_cache } from "next/cache"
 import { HOME_DATA_TAG } from "@/lib/public-cache"
 
-export const revalidate = 3600
+export const revalidate = 300
 
-// Allow an hourly refresh for changes made outside the CMS.
+// Refresh periodically for changes made outside the CMS.
 const getHomePageData = unstable_cache(
   async () => {
     const supabase = createPublicClient()
@@ -26,32 +26,38 @@ const getHomePageData = unstable_cache(
       supabase.from("hero_section").select("*").order("updated_at", { ascending: false }).limit(1),
       supabase
         .from("lessons")
-        .select("id, title, description, created_at, type, media_source, duration, author_name, thumbnail, thumbnail_path")
+        .select("id, slug, title, description, created_at, type, media_source, duration, author_name, thumbnail, thumbnail_path")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .order("created_at", { ascending: false })
         .limit(4),
       supabase
         .from("sermons")
-        .select("id, title, description, created_at, thumbnail_path")
+        .select("id, slug, title, description, created_at, thumbnail_path")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .order("created_at", { ascending: false })
         .limit(4),
       supabase
         .from("articles")
-        .select("id, title, excerpt, author, created_at, read_time, thumbnail, featured_image")
+        .select("id, slug, title, excerpt, author, created_at, read_time, thumbnail, featured_image")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .order("created_at", { ascending: false })
         .limit(4),
       supabase
         .from("books")
         .select("*")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .order("created_at", { ascending: false })
         .limit(4),
       supabase
         .from("media")
         .select("id, title, description, created_at, duration, thumbnail, url")
         .eq("publish_status", "published")
+        .eq("type", "video")
+        .or("is_active.is.null,is_active.eq.true")
         .order("created_at", { ascending: false })
         .limit(4),
     ])
@@ -66,7 +72,7 @@ const getHomePageData = unstable_cache(
     }
   },
   ["home_page_data"],
-  { revalidate: 3600, tags: [HOME_DATA_TAG] }
+  { revalidate: 300, tags: [HOME_DATA_TAG] }
 )
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -133,6 +139,7 @@ export default async function HomePage() {
     ...(Array.isArray(lessons)
       ? lessons.map((lesson) => ({
         id: lesson.id,
+        slug: lesson.slug,
         title: lesson.title,
         description: lesson.description,
         content_type: "lesson" as const,
@@ -145,6 +152,7 @@ export default async function HomePage() {
     ...(Array.isArray(sermons)
       ? sermons.map((sermon) => ({
         id: sermon.id,
+        slug: sermon.slug,
         title: sermon.title,
         description: sermon.description,
         content_type: "sermon" as const,
@@ -154,6 +162,7 @@ export default async function HomePage() {
     ...(Array.isArray(articles)
       ? articles.map((article) => ({
         id: article.id,
+        slug: article.slug,
         title: article.title,
         excerpt: article.excerpt,
         content_type: "article" as const,
@@ -166,6 +175,7 @@ export default async function HomePage() {
     ...(Array.isArray(books)
       ? books.map((book: any) => ({
         id: book.id,
+        slug: book.slug,
         title: book.title,
         description: book.description,
         author: book.author,

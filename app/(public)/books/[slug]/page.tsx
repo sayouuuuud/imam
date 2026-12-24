@@ -7,8 +7,11 @@ import { BookInteractions } from "@/components/books/book-interactions"
 import { ViewTracker } from "@/components/view-tracker"
 import { stripHtml } from "@/lib/utils/strip-html"
 import { getBookOgImage } from "@/lib/utils/og-images"
+import { seoDescription, seoTitle } from "@/lib/seo/description"
+import { decodePathSegment } from "@/lib/seo/paths"
 import { Metadata } from "next"
 import { JsonLd } from "@/components/json-ld"
+import { RelatedByTopic } from "@/components/related-by-topic"
 import { generateBookSchema, generateBreadcrumbSchema } from "@/lib/schema-generator"
 import { permanentRedirect, notFound } from "next/navigation"
 
@@ -18,7 +21,7 @@ interface PageProps {
 
 // Revalidate the cached page at most once an hour instead of rendering (and
 // hitting Supabase) on every request.
-export const revalidate = 3600
+export const revalidate = 300
 
 export async function generateStaticParams() {
     const supabase = createPublicClient()
@@ -26,6 +29,7 @@ export async function generateStaticParams() {
         .from("books")
         .select("slug")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .not("slug", "is", null)
         .order("created_at", { ascending: false })
         .limit(100)
@@ -34,34 +38,38 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-    const { slug } = await params
+    const { slug: rawSlug } = await params
+    const slug = decodePathSegment(rawSlug)
     const supabase = createPublicClient()
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
 
-    const query = supabase.from("books").select("title, description, cover_image_path, cover_image")
+    const query = supabase.from("books").select("title, description, author, author_name, cover_image_path, cover_image, slug").eq("publish_status", "published").or("is_active.is.null,is_active.eq.true")
     if (isUuid) {
         query.eq("id", slug)
     } else {
-        query.eq("slug", decodeURIComponent(slug))
+        query.eq("slug", slug)
     }
 
-    const { data: book } = await query.single()
+    const { data: book, error } = await query.maybeSingle()
+    if (error) throw new Error("Unable to load book metadata")
 
     if (!book) return { title: "الكتاب غير موجود", robots: { index: false, follow: false } }
 
     const ogImage = getBookOgImage(book)
+    const author = book.author_name || book.author
+    const description = seoDescription(book.title, book.description) || `كتاب ${book.title}${author ? `، تأليف ${author}` : ""}.`
     const canonicalPath = `/books/${book.slug || slug}`
 
     return {
-        title: `${book.title} | الشيخ السيد مراد سلامة`,
-        description: book.description ? stripHtml(book.description).slice(0, 160) : undefined,
+        title: seoTitle(book.title),
+        description,
         alternates: {
             canonical: canonicalPath,
         },
         openGraph: {
             title: book.title,
-            description: book.description ? stripHtml(book.description).slice(0, 160) : undefined,
+            description,
             images: [ogImage],
             type: "book",
             url: canonicalPath,
@@ -69,7 +77,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         twitter: {
             card: "summary_large_image",
             title: book.title,
-            description: book.description ? stripHtml(book.description).slice(0, 160) : undefined,
+            description,
             images: [ogImage.url],
         },
     }
@@ -138,19 +146,21 @@ const getPdfViewUrl = (book: any) => {
 }
 
 export default async function BookDetailPage({ params }: PageProps) {
-    const { slug } = await params
+    const { slug: rawSlug } = await params
+    const slug = decodePathSegment(rawSlug)
     const supabase = createPublicClient()
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
 
     // Fetch book
-    const bookQuery = supabase.from("books").select("*").eq("publish_status", "published");
+    const bookQuery = supabase.from("books").select("*").eq("publish_status", "published").or("is_active.is.null,is_active.eq.true");
     if (isUuid) {
         bookQuery.eq("id", slug);
     } else {
-        bookQuery.eq("slug", decodeURIComponent(slug));
+        bookQuery.eq("slug", slug);
     }
-    const { data: book } = await bookQuery.single();
+    const { data: book, error } = await bookQuery.maybeSingle();
+    if (error) throw new Error("Unable to load book");
 
     // Handle Not Found
     if (!book) {
@@ -166,6 +176,7 @@ export default async function BookDetailPage({ params }: PageProps) {
     const { data: relatedBooksDataRaw } = await supabase.from("books")
         .select("id, slug, title, author, cover_image_path, created_at, views_count")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .neq("id", book.id)
         .limit(4)
         .order("created_at", { ascending: false });
@@ -383,6 +394,7 @@ export default async function BookDetailPage({ params }: PageProps) {
                     </div>
                 </div>
             )}
+                <RelatedByTopic title={book.title} kind="books" id={book.id} />
             </main>
         </div>
     )

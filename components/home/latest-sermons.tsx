@@ -5,6 +5,7 @@ import { ArrowLeft, Clock, Mic } from "lucide-react"
 
 interface Sermon {
     id: string
+    slug?: string | null
     title: string
     description?: string
     created_at: string
@@ -74,7 +75,7 @@ export function LatestSermons({ sermons }: LatestSermonsProps) {
                             const thumbnail = getSermonThumbnail(sermon)
 
                             return (
-                            <Link href={`/khutba/${sermon.id}`} key={sermon.id} className="group block h-full">
+                            <Link href={`/khutba/${encodeURIComponent(sermon.slug || sermon.id)}`} key={sermon.id} className="group block h-full">
                                 <article className="flex flex-col h-full bg-card rounded-2xl border border-border shadow-sm overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-primary/40">
                                     {/* Header — نفس الشكل والأبعاد سواء فيه صورة أو لا */}
                                     <div className="aspect-[16/10] bg-primary relative overflow-hidden flex items-center justify-center">

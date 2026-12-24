@@ -1,7 +1,7 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
 import { ChevronLeft, CalendarDays, Play, Download, ChevronLeft as ChevronLeftIcon } from "lucide-react"
-import { SafeHtml } from "@/components/ui/safe-html"
+import { ServerRichContent } from "@/components/ui/server-rich-content"
 import { BookCoverImage } from "@/components/book-cover-image"
 import { AudioPlayer } from "@/components/audio-player"
 import { SheikhProfileCard } from "@/components/sheikh-profile-card"
@@ -11,10 +11,13 @@ import { LessonInteractions } from "@/components/lessons/lesson-interactions"
 import { ViewTracker } from "@/components/view-tracker"
 import { stripHtml } from "@/lib/utils/strip-html"
 import { getSermonOgImage } from "@/lib/utils/og-images"
+import { seoDescription, seoTitle } from "@/lib/seo/description"
+import { decodePathSegment } from "@/lib/seo/paths"
 
 import { Metadata } from "next"
 import { permanentRedirect, notFound } from "next/navigation"
 import { JsonLd } from "@/components/json-ld"
+import { RelatedByTopic } from "@/components/related-by-topic"
 import { generateArticleSchema, generateAudioSchema, generateBreadcrumbSchema, formatDurationToISO } from "@/lib/schema-generator"
 
 interface PageProps {
@@ -24,7 +27,7 @@ interface PageProps {
 // Revalidate the cached page at most once an hour. Combined with
 // generateStaticParams below, this lets Vercel serve these pages from the
 // CDN instead of hitting Supabase and re-rendering on every crawl.
-export const revalidate = 3600
+export const revalidate = 300
 
 // Pre-build the most recent sermons at build time; everything else is
 // generated on first request and then cached (dynamicParams stays true).
@@ -34,6 +37,7 @@ export async function generateStaticParams() {
         .from("sermons")
         .select("slug")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .not("slug", "is", null)
         .order("created_at", { ascending: false })
         .limit(100)
@@ -42,7 +46,8 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-    const { slug } = await params
+    const { slug: rawSlug } = await params
+    const slug = decodePathSegment(rawSlug)
     const supabase = createPublicClient()
 
     // Check if slug is a UUID
@@ -50,31 +55,33 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     // IMPORTANT: thumbnail_path (and slug) must be selected here, otherwise
     // getSermonOgImage() never sees an image and falls back to the default one.
-    const query = supabase.from("sermons").select("title, description, thumbnail_path, slug")
+    const query = supabase.from("sermons").select("title, description, seo_description, content, transcript, thumbnail_path, slug").eq("publish_status", "published").or("is_active.is.null,is_active.eq.true")
     if (isUuid) {
         query.eq("id", slug)
     } else {
-        query.eq("slug", decodeURIComponent(slug))
+        query.eq("slug", slug)
     }
 
-    const { data: sermon } = await query.single()
+    const { data: sermon, error } = await query.maybeSingle()
+    if (error) throw new Error("Unable to load sermon metadata")
 
     if (!sermon) return { title: "الخطبة غير موجودة", robots: { index: false, follow: false } }
 
     const ogImage = getSermonOgImage(sermon)
+    const description = seoDescription(sermon.title, sermon.seo_description, sermon.description, sermon.content, sermon.transcript)
     // Always prefer the slug for the canonical URL. Falls back to the raw
     // segment so legacy UUID links still produce a valid canonical.
     const canonicalPath = `/khutba/${sermon.slug || slug}`
 
     return {
-        title: `${sermon.title} | الشيخ السيد مراد سلامة`,
-        description: sermon.description ? sermon.description.replace(/<[^>]*>/g, '').slice(0, 160) : undefined,
+        title: seoTitle(sermon.title),
+        description,
         alternates: {
             canonical: canonicalPath,
         },
         openGraph: {
             title: sermon.title,
-            description: sermon.description ? sermon.description.replace(/<[^>]*>/g, '').slice(0, 160) : undefined,
+            description,
             // secureUrl مهم لواتساب/فيسبوك حتى يعرضوا الصورة عبر https
             images: [{ ...ogImage, secureUrl: ogImage.url }],
             type: "article",
@@ -83,7 +90,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         twitter: {
             card: "summary_large_image",
             title: sermon.title,
-            description: sermon.description ? sermon.description.replace(/<[^>]*>/g, '').slice(0, 160) : undefined,
+            description,
             images: [ogImage.url],
         },
     }
@@ -131,19 +138,21 @@ const parseDurationToSeconds = (durationStr: string | null | undefined): number 
 }
 
 export default async function KhutbaDetailPage({ params }: PageProps) {
-    const { slug } = await params
+    const { slug: rawSlug } = await params
+    const slug = decodePathSegment(rawSlug)
     const supabase = createPublicClient()
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
 
     // Fetch sermon
-    const sermonQuery = supabase.from("sermons").select("*").eq("publish_status", "published");
+    const sermonQuery = supabase.from("sermons").select("*").eq("publish_status", "published").or("is_active.is.null,is_active.eq.true");
     if (isUuid) {
         sermonQuery.eq("id", slug);
     } else {
-        sermonQuery.eq("slug", decodeURIComponent(slug));
+        sermonQuery.eq("slug", slug);
     }
-    const { data: sermon } = await sermonQuery.single();
+    const { data: sermon, error } = await sermonQuery.maybeSingle();
+    if (error) throw new Error("Unable to load sermon");
 
     if (!sermon) {
         notFound()
@@ -159,6 +168,7 @@ export default async function KhutbaDetailPage({ params }: PageProps) {
     const { data: relatedSermonsData } = await supabase.from("sermons")
         .select("id, slug, title, thumbnail_path, created_at, views_count")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .neq("id", sermon.id)
         .limit(3)
         .order("created_at", { ascending: false });
@@ -169,7 +179,7 @@ export default async function KhutbaDetailPage({ params }: PageProps) {
 
     const articleSchema = await generateArticleSchema({
         title: sermon.title,
-        description: sermon.description ? stripHtml(sermon.description) : undefined,
+        description: seoDescription(sermon.title, sermon.seo_description, sermon.description, sermon.content, sermon.transcript),
         url: `/khutba/${sermon.slug || sermon.id}`,
         image: thumbnailPath,
         datePublished: sermon.created_at,
@@ -178,7 +188,7 @@ export default async function KhutbaDetailPage({ params }: PageProps) {
 
     const audioSchema = audioUrl ? await generateAudioSchema({
         title: sermon.title,
-        description: sermon.description ? stripHtml(sermon.description) : undefined,
+        description: seoDescription(sermon.title, sermon.seo_description, sermon.description, sermon.content, sermon.transcript),
         url: `/khutba/${sermon.slug || sermon.id}`,
         uploadDate: sermon.created_at,
         contentUrl: audioUrl.startsWith('http') ? audioUrl : `https://elsayedmourad.com${audioUrl}`,
@@ -275,7 +285,7 @@ export default async function KhutbaDetailPage({ params }: PageProps) {
                                 id="sermon-content"
                                 className="prose prose-lg dark:prose-invert prose-headings:font-display prose-p:font-serif prose-p:text-foreground max-w-none bg-card p-6 md:p-12 rounded-none md:rounded-2xl border-0 md:border border-border shadow-none md:shadow-sm prose-blockquote:border-r-4 prose-blockquote:border-secondary prose-blockquote:bg-secondary/5 prose-blockquote:text-foreground prose-blockquote:font-serif prose-blockquote:text-xl prose-blockquote:leading-relaxed prose-blockquote:p-4 prose-blockquote:rounded-l-lg prose-blockquote:not-italic prose-blockquote:my-8 prose-strong:text-foreground prose-strong:font-bold prose-em:text-foreground prose-ul:text-foreground prose-ol:text-foreground prose-li:text-foreground prose-li:mb-1 prose-a:text-primary prose-a:underline hover:prose-a:no-underline [&_.quran-verse]:text-foreground [&_.quran-verse_p]:text-foreground [&_.quran-verse_footer]:text-muted-foreground overflow-x-hidden break-words [overflow-wrap:anywhere]"
                             >
-                                <SafeHtml html={sermon.content} />
+                                <ServerRichContent html={sermon.content} />
                             </article>
                         )}
 
@@ -349,20 +359,8 @@ export default async function KhutbaDetailPage({ params }: PageProps) {
                             </div>
                         )}
 
+                        <RelatedByTopic title={sermon.title} kind="sermons" id={sermon.id} />
                         <NewsletterCard />
-                    </div>
-                </div>
-
-                {/* Legacy Print Content (Hidden) */}
-                <div className="hidden">
-                    <div id="print-content" className="hidden print:block print:p-8 print:max-w-none print:text-black print:bg-white">
-                        <div className="print:text-center print:mb-8 print:border-b-2 print:border-gray-300 print:pb-4">
-                            <h1 className="print:text-3xl print:font-bold print:mb-4 print:text-gray-900">{sermon.title}</h1>
-                            {/* ... (simplified print view) ... */}
-                        </div>
-                        <div className="print:text-gray-800 print:leading-relaxed">
-                            <SafeHtml html={sermon.content || ""} />
-                        </div>
                     </div>
                 </div>
 

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Search, Mic, BookOpen, FileText, BookMarked } from "lucide-react"
 import { JsonLd } from "@/components/json-ld"
 import { generateBreadcrumbSchema, generateSearchResultsSchema } from "@/lib/schema-generator"
+import { contentPath } from "@/lib/seo/paths"
 import { buildPageMetadata } from "@/lib/seo/page-metadata"
 
 interface SearchPageProps {
@@ -43,27 +44,31 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     const [sermonsResult, lessonsResult, articlesResult, booksResult] = await Promise.all([
       supabase
         .from("sermons")
-        .select("id, title, content, created_at")
+        .select("id, slug, title, content, created_at")
         .or(`title.ilike.${searchTerm},content.ilike.${searchTerm}`)
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .limit(10),
       supabase
         .from("lessons")
-        .select("id, title, description, type, created_at")
+        .select("id, slug, title, description, type, created_at")
         .or(`title.ilike.${searchTerm},description.ilike.${searchTerm}`)
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .limit(10),
       supabase
         .from("articles")
-        .select("id, title, content, author, created_at")
+        .select("id, slug, title, content, author, created_at")
         .or(`title.ilike.${searchTerm},content.ilike.${searchTerm}`)
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .limit(10),
       supabase
         .from("books")
-        .select("id, title, author, description, cover_image_path, created_at")
+        .select("id, slug, title, author, description, cover_image_path, created_at")
         .or(`title.ilike.${searchTerm},description.ilike.${searchTerm},author.ilike.${searchTerm}`)
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .limit(10),
     ])
 
@@ -145,7 +150,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                       {results.sermons.map((sermon) => (
                         <Link
                           key={sermon.id}
-                          href={`/khutba/${sermon.id}`}
+                          href={contentPath("khutba", sermon.slug, sermon.id)}
                           className="block bg-card p-4 rounded-xl border border-border hover:border-primary transition-colors"
                         >
                           <h3 className="font-bold text-foreground mb-1">
@@ -171,7 +176,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                       {results.lessons.map((lesson) => (
                         <Link
                           key={lesson.id}
-                          href={`/dars/${lesson.id}`}
+                          href={contentPath("dars", lesson.slug, lesson.id)}
                           className="block bg-card p-4 rounded-xl border border-border hover:border-primary transition-colors"
                         >
                           <h3 className="font-bold text-foreground mb-1">
@@ -200,7 +205,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                       {results.articles.map((article) => (
                         <Link
                           key={article.id}
-                          href={`/articles/${article.id}`}
+                          href={contentPath("articles", article.slug, article.id)}
                           className="block bg-card p-4 rounded-xl border border-border hover:border-primary transition-colors"
                         >
                           <h3 className="font-bold text-foreground mb-1">
@@ -229,7 +234,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                       {results.books.map((book) => (
                         <Link
                           key={book.id}
-                          href={`/books/${book.id}`}
+                          href={contentPath("books", book.slug, book.id)}
                           className="flex gap-4 bg-card p-4 rounded-xl border border-border hover:border-primary transition-colors"
                         >
                           <img

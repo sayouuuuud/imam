@@ -9,6 +9,11 @@ import { ExpertiseBadges } from "@/about/expertise-badges"
 import { parseTimelineData } from "@/lib/timeline-utils"
 
 export const revalidate = 600
+export const metadata = {
+  title: "عن الشيخ",
+  alternates: { canonical: "/about" },
+  robots: { index: false, follow: true },
+}
 
 export default async function ModernAboutPage() {
   const supabase = createPublicClient()

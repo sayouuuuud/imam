@@ -2,6 +2,7 @@ import Link from "next/link"
 import { createPublicClient } from "@/lib/supabase/public"
 import { BookOpen, PlayCircle, Eye } from "lucide-react"
 import { HeroBookImage } from "./hero-book-image"
+import { contentPath } from "@/lib/seo/paths"
 
 interface HeroData {
   hadith_text: string | null
@@ -24,6 +25,7 @@ interface HeroData {
 
 interface FeaturedBook {
   id: string
+  slug?: string | null
   title: string
   cover_image_path: string | null
   author: string | null
@@ -53,8 +55,10 @@ export async function HeroSection({ data }: HeroSectionProps) {
     try {
       const { data: bookData, error } = await supabase
         .from("books")
-        .select("id, title, cover_image_path, author")
+        .select("id, slug, title, cover_image_path, author")
         .eq("id", data.featured_book_id)
+        .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .single()
 
       if (!error && bookData) {
@@ -230,7 +234,7 @@ export async function HeroSection({ data }: HeroSectionProps) {
 
                 {/* View Book Link */}
                 <Link
-                  href={featuredBook ? `/books/${featuredBook.id}` : heroData.button_link}
+                  href={featuredBook ? contentPath("books", featuredBook.slug, featuredBook.id) : heroData.button_link}
                   className="mt-4 flex items-center justify-center gap-2 text-primary dark:text-secondary font-medium cursor-pointer hover:underline py-2 group/link"
                 >
                   <Eye className="text-sm w-4 h-4 group-hover/link:scale-110 transition-transform" />

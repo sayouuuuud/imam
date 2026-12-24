@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
-import { createPublicClient } from "@/lib/supabase/public"
-import { randomBytes } from "crypto"
+import { indexNowKey } from "@/lib/seo/indexnow-key"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -14,41 +13,10 @@ export const revalidate = 0
  *  - Content-Type: text/plain
  *  - Body: the exact key string (no whitespace, no quotes, no JSON)
  */
-export async function GET() {
-    const envKey = process.env.INDEXNOW_KEY
-    let key: string | null =
-        envKey && /^[a-f0-9]{8,128}$/i.test(envKey) ? envKey : null
-
-    if (!key) {
-        try {
-            const supabase = createPublicClient()
-            const { data } = await supabase
-                .from("site_settings")
-                .select("value")
-                .eq("key", "indexnow_key")
-                .maybeSingle()
-
-            if (data?.value && /^[a-f0-9]{8,128}$/i.test(data.value)) {
-                key = data.value as string
-            } else {
-                // Lazily create one so the verification endpoint always works.
-                const generated = randomBytes(16).toString("hex")
-                await supabase.from("site_settings").upsert(
-                    {
-                        key: "indexnow_key",
-                        value: generated,
-                        updated_at: new Date().toISOString(),
-                    },
-                    { onConflict: "key" }
-                )
-                key = generated
-            }
-        } catch {
-            // As a last resort so IndexNow can still verify us in the same run
-            key = randomBytes(16).toString("hex")
-        }
-    }
-
+export async function GET(request: Request) {
+    const key = indexNowKey()
+    const requested = new URL(request.url).searchParams.get("key")
+    if (requested !== null && requested !== key) return new NextResponse("Not found", { status: 404 })
     return new NextResponse(key, {
         status: 200,
         headers: {

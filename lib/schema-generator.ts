@@ -200,11 +200,9 @@ export async function generateArticleSchema(article: {
                 contentUrl: article.image,
             },
         }),
-        datePublished: article.datePublished || new Date().toISOString(),
-        dateModified: article.dateModified || article.datePublished || new Date().toISOString(),
-        author: {
-            "@id": `${SITE_URL}/#person`,
-        },
+        ...(article.datePublished && { datePublished: article.datePublished }),
+        ...(article.dateModified && { dateModified: article.dateModified }),
+        author: article.authorName ? { "@type": "Person", name: article.authorName } : { "@id": `${SITE_URL}/#person` },
         publisher: {
             "@id": `${SITE_URL}/#person`,
         },
@@ -247,9 +245,9 @@ export async function generateBookSchema(book: {
         url: `${SITE_URL}${book.url}`,
         ...(book.image && { image: book.image }),
         inLanguage: "ar",
-        author: {
-            "@id": `${SITE_URL}/#person`,
-        },
+        author: book.authorName || book.author
+            ? { "@type": "Person", name: book.authorName || book.author }
+            : { "@id": `${SITE_URL}/#person` },
         publisher: {
             "@id": `${SITE_URL}/#person`,
         },
@@ -285,7 +283,7 @@ export async function generateVideoSchema(video: {
         ...(video.thumbnail && { thumbnailUrl: video.thumbnail }),
         ...(video.contentUrl && { contentUrl: video.contentUrl }),
         ...(video.embedUrl && { embedUrl: video.embedUrl }),
-        uploadDate: video.uploadDate || video.datePublished || new Date().toISOString(),
+        ...(video.uploadDate || video.datePublished ? { uploadDate: video.uploadDate || video.datePublished } : {}),
         ...(video.duration && { duration: video.duration }),
         author: {
             "@id": `${SITE_URL}/#person`,
@@ -321,7 +319,7 @@ export async function generateAudioSchema(audio: {
         url: `${SITE_URL}${audio.url}`,
         ...(audio.contentUrl && { contentUrl: audio.contentUrl }),
         ...(audio.thumbnail && { thumbnailUrl: audio.thumbnail }),
-        datePublished: audio.uploadDate || audio.datePublished || new Date().toISOString(),
+        ...(audio.uploadDate || audio.datePublished ? { datePublished: audio.uploadDate || audio.datePublished } : {}),
         ...(audio.duration && { duration: audio.duration }),
         author: {
             "@id": `${SITE_URL}/#person`,
@@ -370,11 +368,12 @@ export async function generateFaqSchema(
 // UTILITY FUNCTIONS
 // ─────────────────────────────────────────────────────────────
 
-export function formatDurationToISO(duration?: string): string {
-    if (!duration) return "PT0S"
+export function formatDurationToISO(duration?: string): string | undefined {
+    if (!duration || !/^\d+:\d{2}(?::\d{2})?$/.test(duration)) return undefined
 
     // Handled formats: "MM:SS", "HH:MM:SS"
     const parts = duration.split(":").map(Number)
+    if (parts.every((part) => part === 0) || parts[parts.length - 1] >= 60 || (parts.length === 3 && parts[1] >= 60)) return undefined
     if (parts.length === 2) {
         const [minutes, seconds] = parts
         return `PT${minutes}M${seconds}S`
@@ -383,14 +382,14 @@ export function formatDurationToISO(duration?: string): string {
         const [hours, minutes, seconds] = parts
         return `PT${hours}H${minutes}M${seconds}S`
     }
-    return "PT0S"
+    return undefined
 }
 
-export function formatDateForSchema(dateStr?: string): string {
-    if (!dateStr) return new Date().toISOString()
+export function formatDateForSchema(dateStr?: string): string | undefined {
+    if (!dateStr) return undefined
     try {
         return new Date(dateStr).toISOString()
     } catch (e) {
-        return new Date().toISOString()
+        return undefined
     }
 }

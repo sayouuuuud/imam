@@ -1,0 +1,68 @@
+[
+  {
+    "kind": "articles",
+    "published": 96,
+    "excluded": 5,
+    "clear_initial": 0,
+    "findings": {
+      "SEO_HTML": 15,
+      "SEO_EMPTY": 81,
+      "DESC_EMPTY": 96,
+      "NO_CATEGORY": 54,
+      "SLUG_MISSING": 17,
+      "TITLE_REPEAT": 12,
+      "TITLE_SPACING": 40,
+      "NO_IMAGE_FIELD": 1
+    }
+  },
+  {
+    "kind": "books",
+    "published": 125,
+    "excluded": 0,
+    "clear_initial": 30,
+    "findings": {
+      "DESC_EMPTY": 58,
+      "NO_CATEGORY": 77,
+      "SLUG_MISSING": 10,
+      "TITLE_REPEAT": 2,
+      "TITLE_SPACING": 15
+    }
+  },
+  {
+    "kind": "lessons",
+    "published": 14,
+    "excluded": 0,
+    "clear_initial": 10,
+    "findings": {
+      "TITLE_SPACING": 4
+    }
+  },
+  {
+    "kind": "media",
+    "published": 510,
+    "excluded": 0,
+    "clear_initial": 216,
+    "findings": {
+      "DESC_REPEAT": 243,
+      "TITLE_REPEAT": 14,
+      "TITLE_SPACING": 79
+    }
+  },
+  {
+    "kind": "sermons",
+    "published": 484,
+    "excluded": 0,
+    "clear_initial": 1,
+    "findings": {
+      "DESC_NAME": 374,
+      "SEO_EMPTY": 102,
+      "DESC_EMPTY": 64,
+      "DESC_REPEAT": 374,
+      "NO_CATEGORY": 90,
+      "SLUG_MISSING": 48,
+      "TITLE_REPEAT": 20,
+      "TITLE_SPACING": 28,
+      "NO_IMAGE_FIELD": 63
+    }
+  }
+]

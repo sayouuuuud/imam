@@ -12,7 +12,10 @@ import { getVideoOgImage } from "@/lib/utils/og-images"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { JsonLd } from "@/components/json-ld"
+import { RelatedByTopic } from "@/components/related-by-topic"
 import { generateVideoSchema, generateBreadcrumbSchema, formatDurationToISO } from "@/lib/schema-generator"
+import { seoTitle } from "@/lib/seo/description"
+import { cleanVideoDescription, videoDescription, videoMetaDescription } from "@/lib/seo/video-description"
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -20,7 +23,7 @@ interface PageProps {
 
 // Revalidate the cached page at most once an hour instead of rendering (and
 // hitting Supabase) on every request.
-export const revalidate = 3600
+export const revalidate = 300
 
 export async function generateStaticParams() {
   const supabase = createPublicClient()
@@ -28,6 +31,8 @@ export async function generateStaticParams() {
     .from("media")
     .select("id")
     .eq("publish_status", "published")
+    .eq("type", "video")
+    .or("is_active.is.null,is_active.eq.true")
     .order("created_at", { ascending: false })
     .limit(100)
 
@@ -44,55 +49,18 @@ const formatDate = (dateString: string) => {
   })
 }
 
-/**
- * Roughly 40% of the 510 video rows have an empty or near-empty description.
- * Google treats those pages as thin content, so instead of shipping no
- * description at all we synthesise one from the metadata we *do* have
- * (title, category, date, duration). Every generated sentence differs per
- * video, so this is not boilerplate duplicated across the site.
- */
-// 167 media rows literally store "<p>No description available</p>" and 14 store
-// just "الوصف". Those are import artefacts, not content — never surface them.
-const PLACEHOLDER_DESCRIPTIONS = new Set(["no description available", "الوصف", "-", "لا يوجد وصف"])
-
-function cleanDescription(raw?: string | null): string {
-  if (!raw) return ""
-  const text = stripHtml(raw).replace(/\s+/g, " ").trim()
-  if (!text || PLACEHOLDER_DESCRIPTIONS.has(text.toLowerCase())) return ""
-  return text
-}
-
-function buildVideoDescription(video: {
-  title: string
-  description?: string | null
-  created_at?: string | null
-  duration?: string | null
-}, categoryName?: string | null): string {
-  const existing = cleanDescription(video.description)
-  if (existing.length >= 50) return existing
-
-  const parts: string[] = [`مقطع مرئي بعنوان «${video.title}» للشيخ السيد مراد سلامة`]
-  if (categoryName) parts.push(`ضمن قسم ${categoryName}`)
-  if (video.created_at) parts.push(`نُشر بتاريخ ${formatDate(video.created_at)}`)
-
-  let text = parts.join("، ")
-  if (video.duration) text += ` ومدته ${video.duration}`
-  text += "."
-  // Keep whatever short description the row already had — it still adds signal.
-  if (existing) text += ` ${existing}.`
-  text += " شاهد المقطع كاملًا على موقع الشيخ السيد مراد سلامة."
-  return text
-}
-
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params
   const supabase = createPublicClient()
-  const { data: video } = await supabase
+  const { data: video, error } = await supabase
     .from("media")
     .select("title, description, thumbnail, source, url, created_at, duration, category_id")
     .eq("id", id)
     .eq("publish_status", "published")
-    .single()
+    .eq("type", "video")
+    .or("is_active.is.null,is_active.eq.true")
+    .maybeSingle()
+  if (error) throw new Error("Unable to load video metadata")
 
   if (!video) return { title: "الفيديو غير موجود", robots: { index: false, follow: false } }
 
@@ -104,10 +72,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const ogImage = getVideoOgImage(video)
   const canonicalPath = `/videos/${id}`
-  const description = buildVideoDescription(video, categoryName).slice(0, 200)
+  const description = videoMetaDescription(video, categoryName, !!formatDurationToISO(video.duration))
 
   return {
-    title: `${video.title} | الشيخ السيد مراد سلامة`,
+    title: seoTitle(video.title),
     description,
     alternates: {
       canonical: canonicalPath,
@@ -152,21 +120,24 @@ const getThumbnailUrl = (video: any) => {
   }
   if (video.source === "youtube" && video.url) {
     const videoId = getYouTubeVideoId(video.url)
-    return videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : "/video-thumbnail.png"
+    return videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : "/og-default.jpg"
   }
-  return video.thumbnail || "/video-thumbnail.png"
+  return video.thumbnail || "/og-default.jpg"
 }
 
 export default async function VideoDetailPage({ params }: PageProps) {
   const { id } = await params
   const supabase = createPublicClient()
 
-  const { data: video } = await supabase
+  const { data: video, error } = await supabase
     .from("media")
     .select("*")
     .eq("id", id)
     .eq("publish_status", "published")
-    .single()
+    .eq("type", "video")
+    .or("is_active.is.null,is_active.eq.true")
+    .maybeSingle()
+  if (error) throw new Error("Unable to load video")
 
   if (!video) {
     notFound()
@@ -188,6 +159,8 @@ export default async function VideoDetailPage({ params }: PageProps) {
           .from("media")
           .select(RELATED_SELECT)
           .eq("publish_status", "published")
+          .eq("type", "video")
+          .or("is_active.is.null,is_active.eq.true")
           .eq("category_id", video.category_id)
           .neq("id", id)
           .order("created_at", { ascending: false })
@@ -206,21 +179,22 @@ export default async function VideoDetailPage({ params }: PageProps) {
       .from("media")
       .select(RELATED_SELECT)
       .eq("publish_status", "published")
+      .eq("type", "video")
+      .or("is_active.is.null,is_active.eq.true")
       .not("id", "in", `(${excludeIds.join(",")})`)
       .order("created_at", { ascending: false })
       .limit(RELATED_LIMIT - relatedVideos.length)
     relatedVideos = [...relatedVideos, ...((fallback as any[]) || [])]
   }
 
-  const description = buildVideoDescription(video, categoryName)
-  const hasRichDescription = cleanDescription(video.description).length >= 50
+  const description = videoDescription(video, categoryName, !!formatDurationToISO(video.duration))
+  const hasRichDescription = cleanVideoDescription(video.description).length >= 50
   const thumbnailUrl = getThumbnailUrl(video)
   const videoId = video.source === "youtube" ? getYouTubeVideoId(video.url) : null
 
   const videoSchema = await generateVideoSchema({
     title: video.title,
     description,
-    uploadDate: video.created_at,
     url: `/videos/${video.id}`,
     thumbnail: thumbnailUrl.startsWith('http') ? thumbnailUrl : `https://elsayedmourad.com${thumbnailUrl}`,
     contentUrl: video.source !== "youtube" && video.url ? (video.url.startsWith('http') ? video.url : `https://elsayedmourad.com${video.url}`) : undefined,
@@ -392,6 +366,7 @@ export default async function VideoDetailPage({ params }: PageProps) {
                   <p>لا توجد فيديوهات ذات صلة</p>
                 </div>
               )}
+              <RelatedByTopic title={video.title} kind="media" id={video.id} />
               <NewsletterCard />
 
               <div className="mt-8 text-center">

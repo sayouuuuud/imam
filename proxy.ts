@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
 type RedirectRow = { source_path: string; destination_path: string; redirect_type: number }
 
@@ -14,7 +14,7 @@ const CACHE_TTL = 5 * 60 * 1000 // 5 minutes when redirects exist
 const EMPTY_CACHE_TTL = 30 * 60 * 1000 // 30 minutes when the table is empty
 
 // One Supabase client per lambda instance instead of one per request.
-let supabaseSingleton: ReturnType<typeof createClient> | null = null
+let supabaseSingleton: SupabaseClient | null = null
 
 function getSupabase() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL

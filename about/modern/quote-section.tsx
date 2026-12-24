@@ -2,7 +2,7 @@
 
 import { Quote } from 'lucide-react';
 import { useIntersectionObserver } from '@/hooks/use-intersection-observer';
-import { IslamicPattern, GeometricDivider } from './islamic-patterns';
+import { IslamicPattern, GeometricDivider } from '../islamic-patterns';
 
 interface QuoteSectionProps {
   quote: string;

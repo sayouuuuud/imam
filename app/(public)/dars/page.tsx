@@ -18,6 +18,9 @@ import {
 import { JsonLd } from "@/components/json-ld"
 import { generateItemListSchema } from "@/lib/schema-generator"
 import { buildPageMetadata } from "@/lib/seo/page-metadata"
+import { contentPath } from "@/lib/seo/paths"
+
+export const revalidate = 300
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata("/dars", {
@@ -81,6 +84,7 @@ export default async function DarsPage() {
     .select("*")
     .eq("lesson_type", "fiqh")
     .eq("publish_status", "published")
+    .or("is_active.is.null,is_active.eq.true")
     .order("created_at", { ascending: false })
     .limit(4)
 
@@ -90,6 +94,7 @@ export default async function DarsPage() {
     .select("*")
     .eq("lesson_type", "seerah")
     .eq("publish_status", "published")
+    .or("is_active.is.null,is_active.eq.true")
     .order("created_at", { ascending: false })
     .limit(4)
 
@@ -99,6 +104,7 @@ export default async function DarsPage() {
     .select("*")
     .eq("lesson_type", "general")
     .eq("publish_status", "published")
+    .or("is_active.is.null,is_active.eq.true")
     .order("created_at", { ascending: false })
     .limit(6)
 
@@ -138,7 +144,7 @@ export default async function DarsPage() {
         ].map(l => ({
           id: l.id,
           title: l.title,
-          url: `/dars/${l.id}`,
+          url: contentPath("dars", l.slug, l.id),
           datePublished: l.created_at,
         }))
       )} />
@@ -155,6 +161,7 @@ export default async function DarsPage() {
           متابعة دورية للدروس العلمية الأسبوعية، حيث نغوص في بحور الفقه والسيرة
           النبوية لنتعلم ديننا الحنيف بفهم وسطي مستنير.
         </p>
+        <Link className="mt-5 inline-block font-bold text-primary underline" href="/dars/all">تصفح أرشيف الدروس كاملًا</Link>
       </div>
 
       <div className="container mx-auto px-4 lg:px-8 pb-12">
@@ -209,7 +216,7 @@ export default async function DarsPage() {
                   </div>
 
                   <Link
-                    href={`/dars/${featuredFiqh.id}`}
+                    href={contentPath("dars", featuredFiqh.slug, featuredFiqh.id)}
                     className="mt-8 w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-primary-hover transition flex items-center justify-center gap-2 shadow-lg shadow-primary/30"
                   >
                     <Play className="h-5 w-5" />
@@ -229,7 +236,7 @@ export default async function DarsPage() {
                       key={lesson.id}
                       className="flex items-center justify-between group p-4 rounded-xl hover:bg-muted transition border border-transparent hover:border-border cursor-pointer select-none"
                     >
-                      <Link href={`/dars/${lesson.id}`} className="flex items-center gap-4 flex-1">
+                      <Link href={contentPath("dars", lesson.slug, lesson.id)} className="flex items-center gap-4 flex-1">
                         {lesson.thumbnail_path ? (
                           <div className="w-10 h-10 rounded-full overflow-hidden">
                             <img
@@ -329,7 +336,7 @@ export default async function DarsPage() {
                   </div>
 
                   <Link
-                    href={`/dars/${featuredSeerah.id}`}
+                    href={contentPath("dars", featuredSeerah.slug, featuredSeerah.id)}
                     className="mt-8 w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-primary-hover transition flex items-center justify-center gap-2 shadow-lg shadow-primary/30"
                   >
                     <Play className="h-5 w-5" />
@@ -349,7 +356,7 @@ export default async function DarsPage() {
                       key={lesson.id}
                       className="flex items-center justify-between group p-4 rounded-xl hover:bg-muted transition border border-transparent hover:border-border cursor-pointer select-none"
                     >
-                      <Link href={`/dars/${lesson.id}`} className="flex items-center gap-4 flex-1">
+                      <Link href={contentPath("dars", lesson.slug, lesson.id)} className="flex items-center gap-4 flex-1">
                         {lesson.thumbnail_path ? (
                           <div className="w-10 h-10 rounded-full overflow-hidden">
                             <img
@@ -423,7 +430,7 @@ export default async function DarsPage() {
                   key={lesson.id}
                   className="group bg-card rounded-xl shadow-sm hover:shadow-md border border-border transition-all duration-300"
                 >
-                  <Link href={`/dars/${lesson.id}`} className="block">
+                  <Link href={contentPath("dars", lesson.slug, lesson.id)} className="block">
                     {lesson.thumbnail_path && (
                       <div className="aspect-video overflow-hidden rounded-t-xl">
                         <img
@@ -453,7 +460,7 @@ export default async function DarsPage() {
                       </span>
                     </div>
 
-                    <Link href={`/dars/${lesson.id}`} className="block">
+                    <Link href={contentPath("dars", lesson.slug, lesson.id)} className="block">
                       <h3 className="text-xl font-bold text-foreground mb-2 group-hover:text-primary transition-colors">
                         {lesson.title}
                       </h3>
@@ -469,7 +476,7 @@ export default async function DarsPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Link
-                        href={`/dars/${lesson.id}`}
+                        href={contentPath("dars", lesson.slug, lesson.id)}
                         className="flex-1 text-center bg-primary hover:bg-primary-hover text-white h-10 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1"
                       >
                         <Eye className="h-4 w-4" />

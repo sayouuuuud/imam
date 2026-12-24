@@ -2,6 +2,7 @@ import { publicUploadUrl } from "@/lib/utils/public-media"
 import type { Metadata } from "next"
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
+import { notFound } from "next/navigation"
 import { Search, ChevronRight, ChevronLeft } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -9,14 +10,16 @@ import { ImageWithFallback } from "@/components/ui/image-with-fallback"
 import { JsonLd } from "@/components/json-ld"
 import { generateItemListSchema } from "@/lib/schema-generator"
 import { buildPageMetadata } from "@/lib/seo/page-metadata"
+import { listMetadata, pageNumber } from "@/lib/seo/list-metadata"
 
-export async function generateMetadata(): Promise<Metadata> {
-  return buildPageMetadata("/articles", {
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ search?: string; category?: string; page?: string }> }): Promise<Metadata> {
+  const base = await buildPageMetadata("/articles", {
     title: "المقالات والبحوث",
     description:
       "مجموعة من المقالات والبحوث العلمية في العلوم الشرعية والقضايا المعاصرة من الشيخ السيد مراد",
     keywords: "مقالات إسلامية, بحوث, فقه, قضايا معاصرة",
   })
+  return listMetadata(base, await searchParams)
 }
 
 export default async function ArticlesPage({
@@ -26,7 +29,7 @@ export default async function ArticlesPage({
 }) {
   const params = await searchParams
   const supabase = createPublicClient()
-  const currentPage = Number(params.page) || 1
+  const currentPage = pageNumber(params.page)
   const itemsPerPage = 8
   const offset = (currentPage - 1) * itemsPerPage
 
@@ -40,8 +43,9 @@ export default async function ArticlesPage({
   // Build query - Now fetching thumbnail and featured_image properly
   let query = supabase
     .from("articles")
-    .select("id, title, author, thumbnail, featured_image, publish_status, created_at", { count: "exact" })
+    .select("id, slug, title, author, thumbnail, featured_image, publish_status, created_at", { count: "exact" })
     .eq("publish_status", "published")
+    .or("is_active.is.null,is_active.eq.true")
     .order("created_at", { ascending: false })
     .range(offset, offset + itemsPerPage - 1)
 
@@ -53,8 +57,10 @@ export default async function ArticlesPage({
     query = query.eq("category_id", params.category)
   }
 
-  const { data: articles, count } = await query
+  const { data: articles, count, error } = await query
+  if (error) throw new Error("Unable to load articles")
   const totalPages = Math.ceil((count || 0) / itemsPerPage)
+  if (currentPage > 1 && currentPage > totalPages) notFound()
 
   // Convert image keys to download URLs
   const articlesWithImageUrls = articles?.map(article => ({
@@ -91,7 +97,7 @@ export default async function ArticlesPage({
         (articles || []).map(a => ({
           id: a.id,
           title: a.title,
-          url: `/articles/${a.id}`,
+          url: `/articles/${encodeURIComponent(a.slug || a.id)}`,
           datePublished: a.created_at,
         }))
       )} />
@@ -160,7 +166,7 @@ export default async function ArticlesPage({
               {articlesWithImageUrls.map((article) => {
                 const imagePath = article.primaryImageUrl
                 return (
-                  <Link key={article.id} href={`/articles/${article.id}`} className="group">
+                  <Link key={article.id} href={`/articles/${encodeURIComponent(article.slug || article.id)}`} className="group">
                     <article className="bg-card rounded-2xl overflow-hidden border shadow-md hover:shadow-xl transition-all duration-300 h-full flex flex-col ring-1 ring-black/5 dark:ring-white/5">
                       {/* Thumbnail - Now properly displays actual images */}
                       <div className="aspect-video overflow-hidden bg-gradient-to-br from-primary/10 to-secondary/10">

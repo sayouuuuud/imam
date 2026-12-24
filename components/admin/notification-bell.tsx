@@ -5,6 +5,7 @@ import { Bell, CheckCheck, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import Link from "next/link"
+import { NotificationWrapper } from "@/components/admin/notification-wrapper"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface Notification {
@@ -32,7 +33,7 @@ export function NotificationBell() {
         schema: 'public',
         table: 'notifications'
       }, (payload) => {
-        console.log('[NOTIFICATION-BELL] Real-time update:', payload.eventType, payload.new?.is_read)
+        console.log('[NOTIFICATION-BELL] Real-time update:', payload.eventType)
         loadNotifications()
       })
       .subscribe((status) => {
@@ -117,12 +118,11 @@ export function NotificationBell() {
             }
 
 const notificationLink = getNotificationLink(notification)
-            const NotificationWrapper = notificationLink ? Link : 'div'
 
             return (
               <NotificationWrapper
                 key={notification.id}
-                {...(notificationLink ? { href: notificationLink } : {})}
+                href={notificationLink}
               >
 <DropdownMenuItem
               className="px-4 py-3 cursor-pointer"

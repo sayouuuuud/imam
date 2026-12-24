@@ -3,6 +3,9 @@ import Link from "next/link"
 import { createPublicClient } from "@/lib/supabase/public"
 import { ChevronLeft, History, Play, Headphones, Calendar, Eye } from "lucide-react"
 import { buildPageMetadata } from "@/lib/seo/page-metadata"
+import { contentPath } from "@/lib/seo/paths"
+
+export const revalidate = 300
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata("/dars/seerah", {
@@ -18,6 +21,7 @@ export default async function SeerahLessonsPage() {
     .from("lessons")
     .select("*")
     .eq("publish_status", "published")
+    .or("is_active.is.null,is_active.eq.true")
     .eq("lesson_type", "seerah")
     .order("created_at", { ascending: false })
     .limit(8)
@@ -57,7 +61,7 @@ export default async function SeerahLessonsPage() {
 
     ) : (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {lessons.map((lesson) => (<Link key={lesson.id}
-        href={`/dars/${lesson.id}`}
+        href={contentPath("dars", lesson.slug, lesson.id)}
         className="group bg-surface rounded-xl shadow-sm hover:shadow-lg border border-border transition-all duration-300 overflow-hidden" >
         {lesson.thumbnail_path && (<div className="aspect-video overflow-hidden">
           <img src={lesson.thumbnail_path || "/placeholder.svg"}

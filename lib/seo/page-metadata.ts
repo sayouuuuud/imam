@@ -152,7 +152,7 @@ export async function buildPageMetadata(
       description: ogDescription,
       url: canonicalUrl,
       images: ogImage
-        ? [{ url: ogImage, width: 1200, height: 630, alt: ogTitle }]
+        ? [{ url: ogImage, alt: ogTitle }]
         : undefined,
     },
     twitter: {

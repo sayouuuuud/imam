@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 
 interface ImageWithFallbackProps {
@@ -23,7 +23,7 @@ export function ImageWithFallback({
   const [hasError, setHasError] = useState(false)
 
   // Update currentSrc when src prop changes
-  useState(() => {
+  useEffect(() => {
     if (src !== currentSrc) {
       setCurrentSrc(src)
       setIsLoading(true)
@@ -48,14 +48,6 @@ export function ImageWithFallback({
     }
   }
 
-  if (showLoading && isLoading) {
-    return (
-      <div className={`flex items-center justify-center bg-muted/50 ${className}`}>
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
-
   if (hasError && currentSrc === fallbackSrc) {
     return (
       <div className={`flex items-center justify-center bg-muted/50 ${className}`}>
@@ -70,12 +62,19 @@ export function ImageWithFallback({
   }
 
   return (
-    <img
-      src={currentSrc}
-      alt={alt}
-      className={className}
-      onLoad={handleLoad}
-      onError={handleError}
-    />
+    <>
+      {showLoading && isLoading && (
+        <div className={`flex items-center justify-center bg-muted/50 ${className}`}>
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      )}
+      <img
+        src={currentSrc}
+        alt={alt}
+        className={showLoading && isLoading ? "hidden" : className}
+        onLoad={handleLoad}
+        onError={handleError}
+      />
+    </>
   )
 }

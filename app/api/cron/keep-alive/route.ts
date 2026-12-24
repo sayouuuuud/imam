@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     // We send a request to a non-existent table just to trigger API activity.
     // Errors are expected if the table doesn't exist, but the HTTP request 
     // will successfully register as activity in Supabase, keeping the project awake!
-    await supabase.from('_dummy_keep_alive_ping').select('*').limit(1).catch(() => null)
+    await supabase.from('_dummy_keep_alive_ping').select('*').limit(1)
 
     console.log('[CRON] Database ping successful!')
 

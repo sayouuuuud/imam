@@ -16,6 +16,11 @@ import { MissionVisionSection } from "@/components/about/mission-vision-section"
 import { JourneyTimeline } from "@/components/about/journey-timeline"
 import { SheikhQuotesSection } from "@/components/about/sheikh-quotes-section"
 import { ImageWithFallback } from "@/components/ui/image-with-fallback"
+import { buildPageMetadata } from "@/lib/seo/page-metadata"
+
+export async function generateMetadata() {
+  return buildPageMetadata("/about", { title: "عن الشيخ", description: "تعرف على سيرة الشيخ السيد مراد سلامة ومسيرته العلمية والدعوية." })
+}
 
 export const revalidate = 600
 
@@ -57,11 +62,11 @@ export default async function AboutPage() {
     supabase.from("about_page").select("*").order('updated_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from("about_timeline").select("*").eq("is_active", true).order("order_index", { ascending: true }),
     supabase.from("about_quotes").select("*").eq("is_active", true).order("order_index", { ascending: true }),
-    supabase.from("sermons").select("id", { count: "exact", head: true }).eq("publish_status", "published"),
-    supabase.from("lessons").select("id", { count: "exact", head: true }).eq("publish_status", "published"),
-    supabase.from("books").select("id", { count: "exact", head: true }).eq("publish_status", "published"),
-    supabase.from("articles").select("id", { count: "exact", head: true }).eq("publish_status", "published"),
-    supabase.from("media").select("id", { count: "exact", head: true }).eq("publish_status", "published"),
+    supabase.from("sermons").select("id", { count: "exact", head: true }).eq("publish_status", "published").or("is_active.is.null,is_active.eq.true"),
+    supabase.from("lessons").select("id", { count: "exact", head: true }).eq("publish_status", "published").or("is_active.is.null,is_active.eq.true"),
+    supabase.from("books").select("id", { count: "exact", head: true }).eq("publish_status", "published").or("is_active.is.null,is_active.eq.true"),
+    supabase.from("articles").select("id", { count: "exact", head: true }).eq("publish_status", "published").or("is_active.is.null,is_active.eq.true"),
+    supabase.from("media").select("id", { count: "exact", head: true }).eq("publish_status", "published").eq("type", "video").or("is_active.is.null,is_active.eq.true"),
   ])
 
   const aboutData = aboutResult.data

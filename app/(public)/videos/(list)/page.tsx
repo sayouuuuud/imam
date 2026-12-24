@@ -1,20 +1,23 @@
 import type { Metadata } from "next"
 import { createPublicClient } from "@/lib/supabase/public"
 import Link from "next/link"
+import { notFound } from "next/navigation"
 import { Calendar, Eye, Play, Search, Video, ChevronRight, ChevronLeft } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { JsonLd } from "@/components/json-ld"
 import { generateItemListSchema } from "@/lib/schema-generator"
 import { buildPageMetadata } from "@/lib/seo/page-metadata"
+import { listMetadata, pageNumber } from "@/lib/seo/list-metadata"
 
-export async function generateMetadata(): Promise<Metadata> {
-  return buildPageMetadata("/videos", {
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ page?: string; category?: string; search?: string }> }): Promise<Metadata> {
+  const base = await buildPageMetadata("/videos", {
     title: "المرئيات والمحاضرات",
     description:
       "مجموعة من الخطب والدروس واللقاءات التلفزيونية المرئية للشيخ السيد مراد",
     keywords: "مرئيات إسلامية, محاضرات, خطب, فيديو",
   })
+  return listMetadata(base, await searchParams)
 }
 
 function formatViews(views: number): string {
@@ -34,7 +37,7 @@ function getYouTubeThumbnail(url: string): string {
   if (match && match[1]) {
     return `https://img.youtube.com/vi/${match[1]}/maxresdefault.jpg`
   }
-  return "/video-thumbnail.png"
+  return "/og-default.jpg"
 }
 
 export default async function VideosPage({
@@ -48,7 +51,7 @@ export default async function VideosPage({
 }) {
   const params = await searchParams
   const supabase = createPublicClient()
-  const currentPage = Number(params.page) || 1
+  const currentPage = pageNumber(params.page)
   const itemsPerPage = 8
   const offset = (currentPage - 1) * itemsPerPage
 
@@ -64,6 +67,8 @@ export default async function VideosPage({
     .from("media")
     .select("*", { count: "exact" })
     .eq("publish_status", "published")
+    .eq("type", "video")
+    .or("is_active.is.null,is_active.eq.true")
     .order("created_at", { ascending: false })
     .range(offset, offset + itemsPerPage - 1)
 
@@ -77,8 +82,10 @@ export default async function VideosPage({
     query = query.eq("category_id", params.category)
   }
 
-  const { data: videos, count } = await query
+  const { data: videos, count, error } = await query
+  if (error) throw new Error("Unable to load videos")
   const totalPages = Math.ceil((count || 0) / itemsPerPage)
+  if (currentPage > 1 && currentPage > totalPages) notFound()
 
   function formatDate(dateString: string) {
     return new Date(dateString).toLocaleDateString("ar-SA", {

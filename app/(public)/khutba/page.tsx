@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { notFound } from "next/navigation"
 import { createPublicClient } from "@/lib/supabase/public"
 import { JsonLd } from "@/components/json-ld"
 import { generateItemListSchema } from "@/lib/schema-generator"
@@ -16,16 +17,18 @@ import {
   Tag,
 } from "lucide-react"
 import { BookCoverImage } from "@/components/book-cover-image"
-import { SafeHtml } from "@/components/ui/safe-html"
+import { seoDescription } from "@/lib/seo/description"
 import { buildPageMetadata } from "@/lib/seo/page-metadata"
+import { listMetadata, pageNumber } from "@/lib/seo/list-metadata"
 
-export async function generateMetadata(): Promise<Metadata> {
-  return buildPageMetadata("/khutba", {
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ page?: string; category?: string; sort?: string }> }): Promise<Metadata> {
+  const base = await buildPageMetadata("/khutba", {
     title: "الخطب المنبرية",
     description:
       "مجموعة متكاملة من خطب الجمعة والأعياد والمناسبات الدينية مرتبة ومؤرشفة",
     keywords: "خطب جمعة, خطب دينية, محاضرات إسلامية, خطب المناسبات",
   })
+  return listMetadata(base, await searchParams)
 }
 
 export default async function KhutbaPage({
@@ -39,7 +42,7 @@ export default async function KhutbaPage({
 }) {
   const params = await searchParams
   const supabase = createPublicClient()
-  const currentPage = Number(params.page) || 1
+  const currentPage = pageNumber(params.page)
   const itemsPerPage = 9
   const offset = (currentPage - 1) * itemsPerPage
 
@@ -55,6 +58,7 @@ export default async function KhutbaPage({
     .from("sermons")
     .select("*", { count: "exact" })
     .eq("publish_status", "published")
+    .or("is_active.is.null,is_active.eq.true")
     .range(offset, offset + itemsPerPage - 1)
 
   if (params.sort === "oldest") {
@@ -69,8 +73,10 @@ export default async function KhutbaPage({
     query = query.eq("category_id", params.category)
   }
 
-  const { data: sermons, count } = await query
+  const { data: sermons, count, error } = await query
+  if (error) throw new Error("Unable to load sermons")
   const totalPages = Math.ceil((count || 0) / itemsPerPage)
+  if (currentPage > 1 && currentPage > totalPages) notFound()
 
     return (
     <div className="min-h-screen bg-background">
@@ -81,7 +87,7 @@ export default async function KhutbaPage({
         (sermons || []).map(s => ({
           id: s.id,
           title: s.title,
-          url: `/khutba/${s.id}`,
+          url: `/khutba/${encodeURIComponent(s.slug || s.id)}`,
           datePublished: s.created_at,
         }))
       )} />
@@ -217,19 +223,12 @@ export default async function KhutbaPage({
 
                   {sermon.description && (
                     <div className="text-sm text-text-muted mb-4 line-clamp-3">
-                      <SafeHtml
-                        html={
-                          sermon.description.replace(/<[^>]*>/g, "").substring(0, 120) +
-                          (sermon.description.replace(/<[^>]*>/g, "").length > 120
-                            ? "..."
-                            : "")
-                        }
-                      />
+                      {seoDescription(sermon.title, sermon.description, sermon.content)}
                     </div>
                   )}
                   <div className="mt-auto flex items-center justify-between gap-3 pt-4 border-t border-border">
                     <Link
-                      href={`/khutba/${sermon.id}`}
+                      href={`/khutba/${encodeURIComponent(sermon.slug || sermon.id)}`}
                       className="flex-1 text-center bg-primary hover:bg-primary-hover text-white py-2 px-3 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2"
                     >
                       <Eye className="h-4 w-4" />

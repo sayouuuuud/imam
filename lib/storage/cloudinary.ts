@@ -70,7 +70,7 @@ export async function uploadToCloudinary({
     } else if (file instanceof Blob) {
         formData.append('file', file)
     } else if (file instanceof Buffer) {
-        formData.append('file', new Blob([file]))
+        formData.append('file', new Blob([new Uint8Array(file)]))
     } else {
         throw new Error("Invalid file format")
     }

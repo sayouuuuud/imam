@@ -34,7 +34,8 @@ async function stripFontsFromContent(tableName: string, contentColumn: string = 
   // Fetch all rows
   const { data: rows, error: fetchError } = await supabase
     .from(tableName)
-    .select(`id, ${contentColumn}`);
+    .select(`id, ${contentColumn}`)
+    .overrideTypes<Array<{ id: string } & Record<string, unknown>>, { merge: false }>();
     
   if (fetchError) {
     console.error(`Error fetching from ${tableName}:`, fetchError);

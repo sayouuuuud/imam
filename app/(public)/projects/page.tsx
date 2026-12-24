@@ -1,4 +1,9 @@
 import { createPublicClient } from "@/lib/supabase/public"
+import { buildPageMetadata } from "@/lib/seo/page-metadata"
+
+export async function generateMetadata() {
+  return buildPageMetadata("/projects", { title: "المشاريع الدعوية", description: "المشاريع الدعوية والخيرية على موقع الشيخ السيد مراد سلامة." })
+}
 
 export default async function ProjectsPage() {
   const supabase = createPublicClient()

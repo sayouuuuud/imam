@@ -1,8 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     // Let Next/Vercel serve WebP + AVIF and responsive sizes.
     // `unoptimized: true` was a major SEO/perf regression — every image
@@ -41,7 +38,7 @@ const nextConfig = {
         // sitemap.xml and robots.txt should be cacheable by CDN but fresh.
         source: '/:file(sitemap.xml|robots.txt)',
         headers: [
-          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' },
+          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=60' },
         ],
       },
     ]

@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
-import { Loader2, Trash2, Check, CheckCheck, Bell, MessageSquare, UserPlus, RefreshCw, MailOpen, Star } from "lucide-react"
+import { Loader2, Trash2, Check, CheckCheck, Bell, MessageSquare, UserPlus, RefreshCw, MailOpen, Star, Eye } from "lucide-react"
+import { NotificationWrapper } from "@/components/admin/notification-wrapper"
 
 interface Notification {
   id: string
@@ -571,7 +572,7 @@ export default function NotificationsPage() {
       }
     } catch (err) {
       console.error("Unexpected error clearing read notifications:", err)
-      console.error("Error stack:", err.stack)
+      if (err instanceof Error) console.error("Error stack:", err.stack)
       // Reload on any error
       await loadNotifications()
     }
@@ -696,12 +697,11 @@ export default function NotificationsPage() {
               }
 
               const notificationLink = getNotificationLink(notification)
-              const NotificationWrapper = notificationLink ? Link : 'div'
 
               return (
                 <NotificationWrapper
                   key={notification.id}
-                  {...(notificationLink ? { href: notificationLink } : {})}
+                  href={notificationLink}
                   className={`px-6 py-4 flex items-start gap-4 ${
                     !notification.is_read ? "bg-primary/5 dark:bg-primary/10" : ""
                   } ${notificationLink ? "cursor-pointer hover:bg-muted/50 transition-colors" : ""}`}

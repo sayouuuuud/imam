@@ -1,5 +1,10 @@
 import Link from "next/link"
 import { createPublicClient } from "@/lib/supabase/public"
+import { buildPageMetadata } from "@/lib/seo/page-metadata"
+
+export async function generateMetadata() {
+  return buildPageMetadata("/privacy", { title: "سياسة الخصوصية", description: "سياسة الخصوصية لموقع الشيخ السيد مراد سلامة." })
+}
 
 export default async function PrivacyPage() {
   const supabase = createPublicClient()

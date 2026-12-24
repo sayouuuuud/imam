@@ -6,6 +6,7 @@ import { ArrowLeft, User } from "lucide-react"
 
 interface Article {
   id: string
+  slug?: string | null
   title: string
   content: string
   author: string
@@ -53,7 +54,7 @@ export function LatestArticles({ articles }: LatestArticlesProps) {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {articles.map((article) => (
-              <Link href={`/articles/${article.id}`} key={article.id}>
+              <Link href={`/articles/${encodeURIComponent(article.slug || article.id)}`} key={article.id}>
                 <article className="bg-card rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl border-2 border-border group h-full transition-all duration-300 hover:-translate-y-1">
                   {/* Thumbnail */}
                   <div className="aspect-video bg-primary/10 relative overflow-hidden">

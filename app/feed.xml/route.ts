@@ -1,8 +1,9 @@
 import { createPublicClient } from "@/lib/supabase/public"
+import { cleanSeoText, seoDescription } from "@/lib/seo/description"
+import { contentPath } from "@/lib/seo/paths"
 
-// Refresh the feed once an hour. RSS readers poll periodically so this is
-// a reasonable sweet spot between freshness and cache hit rate.
-export const revalidate = 3600
+// Refresh periodically even when edits happen outside the CMS.
+export const revalidate = 300
 
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
@@ -16,11 +17,6 @@ function escapeXml(str: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;")
-}
-
-function stripHtml(s: string | null | undefined): string {
-  if (!s) return ""
-  return s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
 }
 
 /**
@@ -41,27 +37,34 @@ export async function GET() {
     const [articles, sermons, lessons] = await Promise.all([
       supabase
         .from("articles")
-        .select("id, slug, title, content, created_at, updated_at, author")
+        .select("id, slug, title, content, excerpt, seo_description, created_at, author")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .order("created_at", { ascending: false })
         .limit(20),
       supabase
         .from("sermons")
-        .select("id, slug, title, description, created_at, updated_at")
+        .select("id, slug, title, description, seo_description, content, transcript, created_at")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .order("created_at", { ascending: false })
         .limit(20),
       supabase
         .from("lessons")
-        .select("id, slug, title, description, created_at, updated_at")
+        .select("id, slug, title, description, content, created_at")
         .eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true")
         .order("created_at", { ascending: false })
         .limit(20),
     ])
+    if (articles.error || sermons.error || lessons.error) {
+      throw new Error("Unable to load a complete RSS feed")
+    }
 
     type FeedItem = {
       title: string
       url: string
+      guid: string
       description: string
       pubDate: string
       category: string
@@ -71,35 +74,41 @@ export async function GET() {
     const items: FeedItem[] = []
 
     articles.data?.forEach((a) => {
-      const ident = a.slug || a.id
+      const date = new Date(a.created_at)
+      if (Number.isNaN(date.getTime())) return
       items.push({
         title: a.title,
-        url: `${SITE_URL}/articles/${ident}`,
-        description: stripHtml(a.content).slice(0, 400),
-        pubDate: new Date(a.updated_at || a.created_at).toUTCString(),
+        url: `${SITE_URL}${contentPath("articles", a.slug, a.id)}`,
+        guid: `${SITE_URL}/articles/${a.slug || a.id}`,
+        description: seoDescription(a.title, a.seo_description, a.excerpt, a.content) || "",
+        pubDate: date.toUTCString(),
         category: "مقالات",
         author: a.author || undefined,
       })
     })
 
     sermons.data?.forEach((s) => {
-      const ident = s.slug || s.id
+      const date = new Date(s.created_at)
+      if (Number.isNaN(date.getTime())) return
       items.push({
         title: s.title,
-        url: `${SITE_URL}/khutba/${ident}`,
-        description: stripHtml(s.description).slice(0, 400),
-        pubDate: new Date(s.updated_at || s.created_at).toUTCString(),
+        url: `${SITE_URL}${contentPath("khutba", s.slug, s.id)}`,
+        guid: `${SITE_URL}/khutba/${s.slug || s.id}`,
+        description: seoDescription(s.title, s.seo_description, s.description, s.content, s.transcript) || "",
+        pubDate: date.toUTCString(),
         category: "خطب",
       })
     })
 
     lessons.data?.forEach((l) => {
-      const ident = l.slug || l.id
+      const date = new Date(l.created_at)
+      if (Number.isNaN(date.getTime())) return
       items.push({
         title: l.title,
-        url: `${SITE_URL}/dars/${ident}`,
-        description: stripHtml(l.description).slice(0, 400),
-        pubDate: new Date(l.updated_at || l.created_at).toUTCString(),
+        url: `${SITE_URL}${contentPath("dars", l.slug, l.id)}`,
+        guid: `${SITE_URL}/dars/${l.slug || l.id}`,
+        description: seoDescription(l.title, l.description, l.content) || "",
+        pubDate: date.toUTCString(),
         category: "دروس",
       })
     })
@@ -121,9 +130,9 @@ export async function GET() {
 ${latest
   .map(
     (i) => `    <item>
-      <title>${escapeXml(i.title)}</title>
+      <title>${escapeXml(cleanSeoText(i.title))}</title>
       <link>${escapeXml(i.url)}</link>
-      <guid isPermaLink="true">${escapeXml(i.url)}</guid>
+      <guid isPermaLink="true">${escapeXml(i.guid)}</guid>
       <description>${escapeXml(i.description)}</description>
       <category>${escapeXml(i.category)}</category>
       ${i.author ? `<dc:creator>${escapeXml(i.author)}</dc:creator>` : ""}
@@ -139,21 +148,11 @@ ${latest
       headers: {
         "Content-Type": "application/rss+xml; charset=utf-8",
         "Cache-Control":
-          "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          "public, max-age=0, s-maxage=300, stale-while-revalidate=60",
       },
     })
   } catch (err) {
     console.error("[v0] RSS feed generation error:", err)
-    // Never return a broken feed — empty channel is better than 500.
-    const fallback = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel>
-<title>الشيخ السيد مراد سلامة</title>
-<link>${SITE_URL}</link>
-<description>RSS</description>
-</channel></rss>`
-    return new Response(fallback, {
-      status: 200,
-      headers: { "Content-Type": "application/rss+xml; charset=utf-8" },
-    })
+    return new Response("Feed temporarily unavailable", { status: 503 })
   }
 }

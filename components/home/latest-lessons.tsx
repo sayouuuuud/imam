@@ -7,6 +7,7 @@ import { stripHtml } from "@/lib/utils/strip-html"
 
 interface ContentItem {
   id: string
+  slug?: string | null
   title: string
   description?: string | null
   excerpt?: string | null
@@ -71,13 +72,13 @@ export function LatestContent({ content }: LatestContentProps) {
             const getItemUrl = () => {
               switch (item.content_type) {
                 case "article":
-                  return `/articles/${item.id}`
+                  return `/articles/${encodeURIComponent(item.slug || item.id)}`
                 case "sermon":
-                  return `/khutba/${item.id}`
+                  return `/khutba/${encodeURIComponent(item.slug || item.id)}`
                 case "lesson":
-                  return `/dars/${item.id}`
+                  return `/dars/${encodeURIComponent(item.slug || item.id)}`
                 case "book":
-                  return `/books/${item.id}`
+                  return `/books/${encodeURIComponent(item.slug || item.id)}`
                 case "video":
                   return `/videos/${item.id}`
                 default:

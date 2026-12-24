@@ -16,47 +16,47 @@ export async function POST(request: NextRequest) {
 
     const searchPromises = types.map(async (type: string) => {
       try {
-        let data = []
+        let data: any[] | null = []
         let error = null
 
         switch (type) {
           case "sermons":
             ({ data, error } = await supabase
               .from("sermons")
-              .select("id, title, content, thumbnail_path, created_at")
+              .select("id, slug, title, content, thumbnail_path, created_at")
               .or(`title.ilike.%${searchQuery}%,content.ilike.%${searchQuery}%`)
               .eq("publish_status", "published")
-              .eq("is_active", true)
+              .or("is_active.is.null,is_active.eq.true")
               .limit(10))
             break
 
           case "lessons":
             ({ data, error } = await supabase
               .from("lessons")
-              .select("id, title, content, thumbnail_path, type, media_source, created_at")
+              .select("id, slug, title, content, thumbnail_path, type, media_source, created_at")
               .or(`title.ilike.%${searchQuery}%,content.ilike.%${searchQuery}%`)
               .eq("publish_status", "published")
-              .eq("is_active", true)
+              .or("is_active.is.null,is_active.eq.true")
               .limit(10))
             break
 
           case "articles":
             ({ data, error } = await supabase
               .from("articles")
-              .select("id, title, content, thumbnail_path, created_at")
+              .select("id, slug, title, content, thumbnail, featured_image, created_at")
               .or(`title.ilike.%${searchQuery}%,content.ilike.%${searchQuery}%`)
               .eq("publish_status", "published")
-              .eq("is_active", true)
+              .or("is_active.is.null,is_active.eq.true")
               .limit(10))
             break
 
           case "books":
             ({ data, error } = await supabase
               .from("books")
-              .select("id, title, description, cover_image_path, author, created_at")
+              .select("id, slug, title, description, cover_image_path, author, created_at")
               .or(`title.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`)
               .eq("publish_status", "published")
-              .eq("is_active", true)
+              .or("is_active.is.null,is_active.eq.true")
               .limit(10))
             break
 

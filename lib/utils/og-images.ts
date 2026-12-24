@@ -55,8 +55,6 @@ export function getBookOgImage(book: any): { url: string; width?: number; height
 
   return {
     url: imageUrl,
-    width: 1200,
-    height: 630,
     alt: `${book?.title || "كتاب"} - غلاف الكتاب`
   }
 }
@@ -74,8 +72,6 @@ export function getSermonOgImage(sermon: any): { url: string; width?: number; he
 
   return {
     url: imageUrl,
-    width: 1200,
-    height: 630,
     alt: `${sermon?.title || "خطبة"} - صورة الخطبة`
   }
 }
@@ -100,8 +96,6 @@ export function getVideoOgImage(video: any): { url: string; width?: number; heig
 
   return {
     url: imageUrl,
-    width: 1200,
-    height: 630,
     alt: `${video?.title || "فيديو"} - صورة الفيديو`
   }
 }
@@ -117,8 +111,6 @@ export function getLessonOgImage(lesson: any): { url: string; width?: number; he
 
   return {
     url: imageUrl,
-    width: 1200,
-    height: 630,
     alt: `${lesson.title} - صورة الدرس`
   }
 }
@@ -135,8 +127,6 @@ export function getArticleOgImage(article: any): { url: string; width?: number; 
 
   return {
     url: imageUrl,
-    width: 1200,
-    height: 630,
     alt: `${article?.title || "مقالة"} - صورة المقالة`
   }
 }
@@ -147,8 +137,6 @@ export function getArticleOgImage(article: any): { url: string; width?: number; 
 export function getDefaultOgImage(): { url: string; width?: number; height?: number; alt: string } {
   return {
     url: `${SITE_BASE_URL}${DEFAULT_OG_IMAGE}`,
-    width: 1200,
-    height: 630,
     alt: "الشيخ السيد مراد سلامة - عالم أزهري"
   }
 }

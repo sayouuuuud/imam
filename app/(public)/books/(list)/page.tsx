@@ -1,6 +1,7 @@
 import { publicUploadUrl } from "@/lib/utils/public-media"
 import type { Metadata } from "next"
 import Link from "next/link"
+import { notFound } from "next/navigation"
 import { createPublicClient } from "@/lib/supabase/public"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -9,14 +10,16 @@ import { BookCoverImage } from "@/components/book-cover-image"
 import { JsonLd } from "@/components/json-ld"
 import { generateItemListSchema } from "@/lib/schema-generator"
 import { buildPageMetadata } from "@/lib/seo/page-metadata"
+import { listMetadata, pageNumber } from "@/lib/seo/list-metadata"
 
-export async function generateMetadata(): Promise<Metadata> {
-  return buildPageMetadata("/books", {
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ search?: string; category?: string; page?: string }> }): Promise<Metadata> {
+  const base = await buildPageMetadata("/books", {
     title: "الكتب والمؤلفات",
     description:
       "مجموعة مختارة من مؤلفات الشيخ السيد مراد في الفقه والعقيدة والسيرة النبوية متاحة للقراءة والتحميل",
     keywords: "كتب إسلامية, مؤلفات, فقه, عقيدة, تحميل كتب",
   })
+  return listMetadata(base, await searchParams)
 }
 
 export default async function BooksPage({
@@ -30,7 +33,7 @@ export default async function BooksPage({
 }) {
   const params = await searchParams
   const supabase = createPublicClient()
-  const currentPage = Number(params.page) || 1
+  const currentPage = pageNumber(params.page)
   const itemsPerPage = 8
   const offset = (currentPage - 1) * itemsPerPage
 
@@ -94,6 +97,7 @@ export default async function BooksPage({
     .from("books")
     .select("*", { count: "exact" })
     .eq("publish_status", "published")
+    .or("is_active.is.null,is_active.eq.true")
     .order("created_at", { ascending: false })
     .range(offset, offset + itemsPerPage - 1)
 
@@ -105,8 +109,10 @@ export default async function BooksPage({
     query = query.eq("category_id", params.category)
   }
 
-  const { data: books, count } = await query
+  const { data: books, count, error } = await query
+  if (error) throw new Error("Unable to load books")
   const totalPages = Math.ceil((count || 0) / itemsPerPage)
+  if (currentPage > 1 && currentPage > totalPages) notFound()
 
   return (
     <div className="min-h-screen bg-background">
@@ -117,7 +123,7 @@ export default async function BooksPage({
         (books || []).map(b => ({
           id: b.id,
           title: b.title,
-          url: `/books/${b.id}`,
+          url: `/books/${encodeURIComponent(b.slug || b.id)}`,
           datePublished: b.created_at,
         }))
       )} />
@@ -200,7 +206,7 @@ export default async function BooksPage({
                   </div>
                 )}
                 <div className="p-4 flex flex-col flex-grow">
-                  <Link href={`/books/${book.id}`}>
+                  <Link href={`/books/${encodeURIComponent(book.slug || book.id)}`}>
                     <h3 className="text-sm font-bold text-card-foreground mb-1 line-clamp-2 group-hover:text-primary transition-colors cursor-pointer">
                       {book.title}
                     </h3>
@@ -210,7 +216,7 @@ export default async function BooksPage({
                   </p>
                   <div className="mt-auto flex items-center gap-2">
                     <Link
-                      href={`/books/${book.id}`}
+                      href={`/books/${encodeURIComponent(book.slug || book.id)}`}
                       className="flex-1 text-center bg-primary hover:bg-primary-hover text-white h-10 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1"
                     >
                       <Eye className="h-4 w-4" />

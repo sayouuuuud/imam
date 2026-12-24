@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
-import { createPublicClient } from "@/lib/supabase/public"
-import { randomBytes } from "crypto"
+import { indexNowKey } from "@/lib/seo/indexnow-key"
+import { hasEditorSession } from "@/lib/supabase/require-editor"
 
 /**
  * IndexNow integration.
@@ -30,42 +30,9 @@ function normalizeBaseUrl(url: string): string {
     return url.replace(/\/$/, "")
 }
 
-async function getOrCreateIndexNowKey(): Promise<string> {
-    const envKey = process.env.INDEXNOW_KEY
-    if (envKey && /^[a-f0-9]{8,128}$/i.test(envKey)) {
-        return envKey
-    }
-
-    try {
-        const supabase = createPublicClient()
-        const { data: existing } = await supabase
-            .from("site_settings")
-            .select("value")
-            .eq("key", "indexnow_key")
-            .maybeSingle()
-
-        if (existing?.value && /^[a-f0-9]{8,128}$/i.test(existing.value)) {
-            return existing.value as string
-        }
-
-        const newKey = randomBytes(16).toString("hex")
-        await supabase.from("site_settings").upsert(
-            {
-                key: "indexnow_key",
-                value: newKey,
-                updated_at: new Date().toISOString(),
-            },
-            { onConflict: "key" }
-        )
-        return newKey
-    } catch {
-        // Fallback deterministic-but-random key (non-persistent)
-        return randomBytes(16).toString("hex")
-    }
-}
-
 export async function POST(request: Request) {
     try {
+        if (!(await hasEditorSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
         const body = await request.json().catch(() => ({}))
         const { urls } = body as { urls?: string[] }
 
@@ -80,15 +47,16 @@ export async function POST(request: Request) {
             process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
         )
         const host = getHost(baseUrl)
-        const key = await getOrCreateIndexNowKey()
-        const keyLocation = `${baseUrl}/api/indexnow/key`
+        const key = indexNowKey()
+        const keyLocation = `${baseUrl}/${key}.txt`
 
         // Build absolute, deduped URL list (cap at 10000 per IndexNow spec, but
         // we limit to 50 per batch to keep the request fast & readable).
         const urlList = Array.from(
             new Set(
                 urls
-                    .map((u) => u?.trim())
+                    .filter((u): u is string => typeof u === "string")
+                    .map((u) => u.trim())
                     .filter(Boolean)
                     .map((u) =>
                         u.startsWith("http")
@@ -97,6 +65,14 @@ export async function POST(request: Request) {
                     )
             )
         ).slice(0, 50)
+        if (!urlList.length || urlList.some((url) => {
+            try {
+                const parsed = new URL(url)
+                return parsed.origin !== new URL(baseUrl).origin || !!parsed.username || !!parsed.password
+            } catch {
+                return true
+            }
+        })) return NextResponse.json({ error: "Invalid URL" }, { status: 400 })
 
         // Single bulk submission — this is what the IndexNow spec expects.
         let indexnowStatus = 0
@@ -166,11 +142,11 @@ export async function GET() {
     const baseUrl = normalizeBaseUrl(
         process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
     )
-    const key = await getOrCreateIndexNowKey()
+    const key = indexNowKey()
     return NextResponse.json({
         endpoint: INDEXNOW_ENDPOINT,
         host: getHost(baseUrl),
-        keyLocation: `${baseUrl}/api/indexnow/key`,
+        keyLocation: `${baseUrl}/${key}.txt`,
         keyPreview: `${key.slice(0, 4)}…${key.slice(-4)}`,
     })
 }

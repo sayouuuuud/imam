@@ -5,7 +5,7 @@ import { hasEditorSession } from "@/lib/supabase/require-editor"
 /**
  * The old implementation built an XML string in memory and threw it away.
  * The real sitemap is produced by `app/sitemap.ts`, cached by Next.js with
- * `export const revalidate = 3600`. The only meaningful thing an admin
+ * periodic revalidation. The meaningful thing an admin
  * "regenerate" action can do is invalidate that cache + robots.txt so the
  * next crawl gets fresh data.
  */

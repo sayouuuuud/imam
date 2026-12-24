@@ -1,5 +1,10 @@
 import Link from "next/link"
 import { createPublicClient } from "@/lib/supabase/public"
+import { buildPageMetadata } from "@/lib/seo/page-metadata"
+
+export async function generateMetadata() {
+  return buildPageMetadata("/terms", { title: "شروط الاستخدام", description: "شروط استخدام موقع الشيخ السيد مراد سلامة." })
+}
 
 export default async function TermsPage() {
   const supabase = createPublicClient()

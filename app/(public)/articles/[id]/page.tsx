@@ -7,7 +7,7 @@ import { ChevronLeft, CalendarDays, Play } from "lucide-react"
 // UUIDs never match this pattern. If `params.id` looks like a UUID AND a slug
 // exists on the row, we 301 to the slug URL. Otherwise the page serves as-is.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-import { SafeHtml } from "@/components/ui/safe-html"
+import { ServerRichContent } from "@/components/ui/server-rich-content"
 import { BookCoverImage } from "@/components/book-cover-image"
 import { SheikhProfileCard } from "@/components/sheikh-profile-card"
 import { NewsletterCard } from "@/components/newsletter-card"
@@ -17,7 +17,10 @@ import { stripHtml } from "@/lib/utils/strip-html"
 import { getArticleOgImage } from "@/lib/utils/og-images"
 import { Metadata } from "next"
 import { JsonLd } from "@/components/json-ld"
+import { RelatedByTopic } from "@/components/related-by-topic"
 import { generateArticleSchema, generateBreadcrumbSchema } from "@/lib/schema-generator"
+import { seoDescription, seoTitle } from "@/lib/seo/description"
+import { decodePathSegment } from "@/lib/seo/paths"
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -25,7 +28,7 @@ interface PageProps {
 
 // Revalidate the cached page at most once an hour instead of rendering (and
 // hitting Supabase) on every request.
-export const revalidate = 3600
+export const revalidate = 300
 
 export async function generateStaticParams() {
   const supabase = createPublicClient()
@@ -33,6 +36,7 @@ export async function generateStaticParams() {
     .from("articles")
     .select("slug")
     .eq("publish_status", "published")
+    .or("is_active.is.null,is_active.eq.true")
     .not("slug", "is", null)
     .order("created_at", { ascending: false })
     .limit(100)
@@ -41,32 +45,35 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params
+  const { id: rawId } = await params
+  const id = decodePathSegment(rawId)
   const supabase = createPublicClient()
 
   // Look up by slug first, then UUID. Either way we always emit the slug
   // in the canonical URL so Google indexes one URL per article.
   const isUuid = UUID_RE.test(id)
   const metaQuery = isUuid
-    ? supabase.from("articles").select("title, content, thumbnail, featured_image, slug").eq("id", id)
-    : supabase.from("articles").select("title, content, thumbnail, featured_image, slug").eq("slug", id)
-  const { data: article } = await metaQuery.single()
+    ? supabase.from("articles").select("title, content, excerpt, seo_description, thumbnail, featured_image, slug").eq("id", id)
+    : supabase.from("articles").select("title, content, excerpt, seo_description, thumbnail, featured_image, slug").eq("slug", id)
+  const { data: article, error } = await metaQuery.eq("publish_status", "published").or("is_active.is.null,is_active.eq.true").maybeSingle()
+  if (error) throw new Error("Unable to load article metadata")
 
   if (!article) return { title: "المقال غير موجود", robots: { index: false, follow: false } }
 
   const ogImage = getArticleOgImage(article)
+  const description = seoDescription(article.title, article.seo_description, article.excerpt, article.content)
 
   const canonicalPath = `/articles/${article.slug ? encodeURI(article.slug) : id}`
 
   return {
-    title: `${article.title} | الشيخ السيد مراد سلامة`,
-    description: article.content ? stripHtml(article.content).slice(0, 160) : undefined,
+    title: seoTitle(article.title),
+    description,
     alternates: {
       canonical: canonicalPath,
     },
     openGraph: {
       title: article.title,
-      description: article.content ? stripHtml(article.content).slice(0, 160) : undefined,
+      description,
       images: [ogImage],
       type: "article",
       url: canonicalPath,
@@ -74,7 +81,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     twitter: {
       card: "summary_large_image",
       title: article.title,
-      description: article.content ? stripHtml(article.content).slice(0, 160) : undefined,
+      description,
       images: [ogImage.url],
     },
   }
@@ -109,19 +116,22 @@ function processImageUrl(url: string | null | undefined): string | undefined {
 }
 
 export default async function ArticleDetailPage({ params }: PageProps) {
-  const { id } = await params
+  const { id: rawId } = await params
+  const id = decodePathSegment(rawId)
   const supabase = createPublicClient()
 
   // If the URL uses a UUID but the article has a slug, permanently redirect
   // to the slug URL. Saves Google's crawl budget and prevents duplicate
   // indexing of the same article under two URLs.
   if (UUID_RE.test(id)) {
-    const { data: slugRow } = await supabase
+    const { data: slugRow, error } = await supabase
       .from("articles")
       .select("slug")
       .eq("id", id)
       .eq("publish_status", "published")
+      .or("is_active.is.null,is_active.eq.true")
       .maybeSingle()
+    if (error) throw new Error("Unable to resolve article URL")
     if (slugRow?.slug) {
       // 308 (permanent) instead of the default 307 so Google consolidates
       // link equity onto the slug URL.
@@ -132,13 +142,11 @@ export default async function ArticleDetailPage({ params }: PageProps) {
   // Parallel data fetching — look up by slug first, then fall back to id so
   // both URL shapes keep working while legacy links still resolve.
   const articleQuery = UUID_RE.test(id)
-    ? supabase.from("articles").select("*").eq("id", id).eq("publish_status", "published").single()
-    : supabase.from("articles").select("*").eq("slug", id).eq("publish_status", "published").single()
+    ? supabase.from("articles").select("*").eq("id", id).eq("publish_status", "published").or("is_active.is.null,is_active.eq.true").maybeSingle()
+    : supabase.from("articles").select("*").eq("slug", id).eq("publish_status", "published").or("is_active.is.null,is_active.eq.true").maybeSingle()
 
-  const [articleResponse, relatedArticlesResponse] = await Promise.all([
-    articleQuery,
-    supabase.from("articles").select("id, slug, title, author, featured_image, created_at").eq("publish_status", "published").neq("id", id).limit(3)
-  ])
+  const articleResponse = await articleQuery
+  if (articleResponse.error) throw new Error("Unable to load article")
 
   const article = articleResponse.data
 
@@ -146,14 +154,20 @@ export default async function ArticleDetailPage({ params }: PageProps) {
     notFound()
   }
 
-  const relatedArticles = relatedArticlesResponse.data || []
+  let relatedQuery = supabase.from("articles")
+    .select("id, slug, title, author, featured_image, created_at")
+    .eq("publish_status", "published").or("is_active.is.null,is_active.eq.true")
+    .neq("id", article.id).order("created_at", { ascending: false }).limit(3)
+  if (article.category_id) relatedQuery = relatedQuery.eq("category_id", article.category_id)
+  const { data: relatedArticlesData } = await relatedQuery
+  const relatedArticles = relatedArticlesData || []
 
   // Process Images
   const primaryImageUrl = getPrimaryImageUrl(article.thumbnail, article.featured_image)
 
   const articleSchema = await generateArticleSchema({
     title: article.title,
-    description: article.content ? stripHtml(article.content).slice(0, 160) : undefined,
+    description: seoDescription(article.title, article.seo_description, article.excerpt, article.content),
     // Pass the full content so the schema generator can compute wordCount
     // and articleBody — both help Google classify this as long-form content.
     content: article.content || undefined,
@@ -252,7 +266,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
               id="article-content"
               className="prose prose-lg dark:prose-invert prose-headings:font-display prose-p:font-body prose-p:text-foreground max-w-none bg-card p-6 md:p-12 rounded-none md:rounded-2xl border-0 md:border border-border shadow-none md:shadow-sm"
             >
-              <SafeHtml html={article.content} />
+              <ServerRichContent html={article.content} />
             </article>
 
             {article.tags && article.tags.length > 0 && (
@@ -314,6 +328,7 @@ export default async function ArticleDetailPage({ params }: PageProps) {
               </div>
             )}
 
+            <RelatedByTopic title={article.title} kind="articles" id={article.id} />
             <NewsletterCard />
           </div>
         </div>

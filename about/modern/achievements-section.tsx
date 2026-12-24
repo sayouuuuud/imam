@@ -2,7 +2,7 @@
 
 import { Award, BookOpen, Trophy, Star, Sparkles, Medal } from 'lucide-react';
 import { useIntersectionObserver } from '@/hooks/use-intersection-observer';
-import { IslamicCornerDecoration, GeometricDivider } from './islamic-patterns';
+import { IslamicCornerDecoration, GeometricDivider } from '../islamic-patterns';
 
 interface Achievement {
   text: string;

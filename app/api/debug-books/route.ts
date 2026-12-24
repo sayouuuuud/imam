@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
 import { createPublicClient } from "@/lib/supabase/public"
+import { hasEditorSession } from "@/lib/supabase/require-editor"
 
 export async function GET() {
+  if (!(await hasEditorSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   try {
     const supabase = createPublicClient()
 
@@ -92,6 +94,7 @@ export async function GET() {
 }
 
 export async function POST() {
+  if (!(await hasEditorSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   try {
     const supabase = createPublicClient()
 
@@ -122,7 +125,7 @@ export async function POST() {
             needsUpdate = true
           }
         } catch (e) {
-          console.error(`Failed to fix ${book.id}: ${e.message}`)
+          console.error(`Failed to fix ${book.id}:`, e)
         }
       }
       // Fix B2 signed URLs (both with and without X-Amz-Algorithm)
@@ -137,7 +140,7 @@ export async function POST() {
             needsUpdate = true
           }
         } catch (e) {
-          console.error(`Failed to fix B2 URL for ${book.id}: ${e.message}`)
+          console.error(`Failed to fix B2 URL for ${book.id}:`, e)
         }
       }
 
@@ -175,6 +178,7 @@ export async function POST() {
 
 // Test if a file exists in B2
 export async function PUT(request: NextRequest) {
+  if (!(await hasEditorSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   try {
     const { fileKey } = await request.json()
 
@@ -207,8 +211,7 @@ export async function PUT(request: NextRequest) {
     console.error("Test file error:", error)
     return NextResponse.json({
       exists: false,
-      fileKey,
-      error: error.message
+      error: error instanceof Error ? error.message : "Unable to test the file"
     }, { status: 500 })
   }
 }

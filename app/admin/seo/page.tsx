@@ -10,6 +10,9 @@ import { createClient } from "@/lib/supabase/client"
 import { UiverseToggle } from "@/components/ui/uiverse-toggle"
 import { Save, Search, Globe, RefreshCw, Plus, Pencil, Trash2, X, FileText, Trash, Share2, BarChart3, Code, LinkIcon, Shield, Eye, Activity, ArrowRightLeft, Radar, CheckCircle2, XCircle, AlertTriangle, ExternalLink } from "lucide-react"
 import { FileUpload } from "@/components/admin/file-upload"
+import { collectById } from "@/lib/seo/pagination"
+import { cleanSeoText, seoDescription } from "@/lib/seo/description"
+import { cleanVideoDescription } from "@/lib/seo/video-description"
 
 interface Redirect {
   id: string
@@ -91,6 +94,7 @@ export default function SEOManagementPage() {
   // Audit state
   const [auditResults, setAuditResults] = useState<ContentAuditItem[]>([])
   const [auditLoading, setAuditLoading] = useState(false)
+  const [auditCompletedAt, setAuditCompletedAt] = useState<Date | null>(null)
   const [auditFilter, setAuditFilter] = useState<string>("all")
 
   // Redirects state
@@ -340,16 +344,27 @@ export default function SEOManagementPage() {
   }
 
   // === AUDIT FUNCTIONS ===
+  const readPublishedRows = (table: string, fields: string) => collectById(async (after) => {
+    let query = supabase.from(table).select(fields).eq("publish_status", "published")
+      .or("is_active.is.null,is_active.eq.true").order("id", { ascending: true }).limit(500)
+    if (table === "media") query = query.eq("type", "video")
+    if (after) query = query.gt("id", after)
+    const { data, error } = await query
+    if (error) throw new Error(`Unable to read ${table}: ${error.message}`)
+    return (data || []) as unknown as Array<{ id: string; [key: string]: any }>
+  })
+
   async function runAudit() {
     setAuditLoading(true)
     setAuditResults([])
+    setAuditCompletedAt(null)
     try {
-      const [sermonsRes, lessonsRes, articlesRes, booksRes, mediaRes] = await Promise.all([
-        supabase.from("sermons").select("id, slug, title, description, thumbnail_path, tags, content").eq("publish_status", "published"),
-        supabase.from("lessons").select("id, slug, title, description, thumbnail_path, tags, content").eq("publish_status", "published"),
-        supabase.from("articles").select("id, slug, title, content, thumbnail, featured_image, tags, excerpt").eq("publish_status", "published"),
-        supabase.from("books").select("id, slug, title, description, cover_image, tags").eq("publish_status", "published"),
-        supabase.from("media").select("id, title, description, thumbnail, tags").eq("publish_status", "published"),
+      const [sermons, lessons, articles, books, media] = await Promise.all([
+        readPublishedRows("sermons", "id,slug,title,description,seo_description,thumbnail_path,thumbnail,tags,content,transcript"),
+        readPublishedRows("lessons", "id,slug,title,description,thumbnail_path,thumbnail,content"),
+        readPublishedRows("articles", "id,slug,title,content,thumbnail,featured_image,tags,excerpt,seo_description"),
+        readPublishedRows("books", "id,slug,title,description,cover_image,cover_image_path"),
+        readPublishedRows("media", "id,title,description,thumbnail"),
       ])
 
       const results: ContentAuditItem[] = []
@@ -357,22 +372,21 @@ export default function SEOManagementPage() {
       const analyze = (item: any, type: string, typeName: string, urlPrefix: string, descField: string, imgField: string | string[]) => {
         const issues: string[] = []
         const title = item.title || ""
-        const desc = item[descField] || item.description || item.excerpt || ""
-        const cleanDesc = desc.replace(/<[^>]*>/g, "")
+        const desc = type === "media" ? cleanVideoDescription(item.description) : (item[descField] || item.description || item.excerpt || "")
+        const cleanDesc = cleanSeoText(desc)
+        const effectiveDescription = seoDescription(title, item.seo_description, cleanDesc, item.content, item.transcript)
         const content = item.content || ""
         const cleanContent = content.replace(/<[^>]*>/g, "")
         const wordCount = cleanContent.split(/\s+/).filter(Boolean).length
 
-        // Check title (Google truncates titles around 50–60 chars, 70 is the hard ceiling)
+        // Lengths are review prompts, not search engine ranking rules.
         if (!title) issues.push("لا يوجد عنوان")
         else if (title.length < 10) issues.push("العنوان قصير جداً (أقل من 10 أحرف)")
         else if (title.length > 70) issues.push("العنوان طويل جداً (أكثر من 70 حرف)")
 
         // Check description (Google shows ~155–160 chars of meta description)
-        const hasDescription = cleanDesc.length > 0
-        if (!hasDescription) issues.push("لا يوجد وصف")
-        else if (cleanDesc.length < 50) issues.push("الوصف قصير (أقل من 50 حرف)")
-        else if (cleanDesc.length > 200) issues.push("الوصف طويل (أكثر من 200 حرف)")
+        const hasDescription = !!effectiveDescription
+        if (!hasDescription) issues.push("الوصف يحتاج مراجعة")
 
         // Check image
         const imgFields = Array.isArray(imgField) ? imgField : [imgField]
@@ -380,11 +394,10 @@ export default function SEOManagementPage() {
         if (!hasImage) issues.push("لا توجد صورة")
 
         // Check tags
-        const hasTags = item.tags && Array.isArray(item.tags) && item.tags.length > 0
-        if (!hasTags) issues.push("لا توجد وسوم (tags)")
+        const hasTags = !!(item.tags && Array.isArray(item.tags) && item.tags.length > 0)
 
         // Check content length
-        if (type !== "book" && type !== "media" && wordCount < 100) issues.push("المحتوى قصير (أقل من 100 كلمة)")
+        if ((type === "article" || type === "sermon") && wordCount < 100) issues.push("المحتوى قصير (أقل من 100 كلمة)")
 
         // Check slug — missing slug means the URL has to fall back to a UUID
         // which is terrible for SEO.
@@ -393,11 +406,11 @@ export default function SEOManagementPage() {
         }
 
         // Calculate score
-        const totalChecks = type !== "media" ? 6 : 5
+        const totalChecks = type === "media" ? 3 : (type === "book" || type === "lesson") ? 4 : 5
         const passedChecks = totalChecks - issues.length
         const score = Math.max(0, Math.round((passedChecks / totalChecks) * 100))
 
-        const identifier = item.slug ? encodeURI(item.slug) : item.id
+        const identifier = item.slug ? encodeURIComponent(item.slug) : item.id
 
         results.push({
           id: item.id, title, type, typeName, url: `${urlPrefix}/${identifier}`,
@@ -407,16 +420,17 @@ export default function SEOManagementPage() {
         })
       }
 
-      sermonsRes.data?.forEach(s => analyze(s, "sermon", "خطبة", "/khutba", "description", "thumbnail_path"))
-      lessonsRes.data?.forEach(l => analyze(l, "lesson", "درس", "/dars", "description", "thumbnail_path"))
-      articlesRes.data?.forEach(a => analyze(a, "article", "مقال", "/articles", "excerpt", ["featured_image", "thumbnail"]))
-      booksRes.data?.forEach(b => analyze(b, "book", "كتاب", "/books", "description", "cover_image"))
-      mediaRes.data?.forEach(m => analyze(m, "media", "مرئيات", "/videos", "description", "thumbnail"))
+      sermons.forEach(s => analyze(s, "sermon", "خطبة", "/khutba", "description", ["thumbnail_path", "thumbnail"]))
+      lessons.forEach(l => analyze(l, "lesson", "درس", "/dars", "description", ["thumbnail_path", "thumbnail"]))
+      articles.forEach(a => analyze(a, "article", "مقال", "/articles", "excerpt", ["featured_image", "thumbnail"]))
+      books.forEach(b => analyze(b, "book", "كتاب", "/books", "description", ["cover_image_path", "cover_image"]))
+      media.forEach(m => analyze(m, "media", "مرئيات", "/videos", "description", "thumbnail"))
 
       results.sort((a, b) => a.score - b.score)
       setAuditResults(results)
+      setAuditCompletedAt(new Date())
     } catch (err) {
-      setMessage("حدث خطأ أثناء فحص المحتوى")
+      setMessage("تعذّر إكمال فحص كل المحتوى. أعد المحاولة بعد التأكد من الاتصال.")
     }
     setAuditLoading(false)
   }
@@ -499,12 +513,12 @@ export default function SEOManagementPage() {
       // Match sitemap & canonical URL rules exactly: prefer slug, fall back to id.
       // Previous version always used id, which caused 301 redirects on every
       // crawl and wasted Google's crawl budget.
-      const [sermonsRes, lessonsRes, articlesRes, booksRes, mediaRes] = await Promise.all([
-        supabase.from("sermons").select("id, slug, title").eq("publish_status", "published"),
-        supabase.from("lessons").select("id, slug, title").eq("publish_status", "published"),
-        supabase.from("articles").select("id, slug, title").eq("publish_status", "published"),
-        supabase.from("books").select("id, slug, title").eq("publish_status", "published"),
-        supabase.from("media").select("id, title").eq("publish_status", "published"),
+      const [sermons, lessons, articles, books, media] = await Promise.all([
+        readPublishedRows("sermons", "id,slug,title"),
+        readPublishedRows("lessons", "id,slug,title"),
+        readPublishedRows("articles", "id,slug,title"),
+        readPublishedRows("books", "id,slug,title"),
+        readPublishedRows("media", "id,title"),
       ])
 
       const urls: { url: string; type: string }[] = [
@@ -512,17 +526,18 @@ export default function SEOManagementPage() {
         { url: "/about", type: "عن الشيخ" },
         { url: "/khutba", type: "الخطب" },
         { url: "/dars", type: "الدروس" },
+        { url: "/dars/all", type: "أرشيف الدروس" },
         { url: "/articles", type: "المقالات" },
         { url: "/books", type: "الكتب" },
         { url: "/videos", type: "المرئيات" },
       ]
       const toIdent = (row: { slug?: string | null; id: string }) =>
-        row.slug ? encodeURI(row.slug) : row.id
-      sermonsRes.data?.forEach((s: any) => urls.push({ url: `/khutba/${toIdent(s)}`, type: `خطبة: ${s.title?.slice(0, 30) || ''}` }))
-      lessonsRes.data?.forEach((l: any) => urls.push({ url: `/dars/${toIdent(l)}`, type: `درس: ${l.title?.slice(0, 30) || ''}` }))
-      articlesRes.data?.forEach((a: any) => urls.push({ url: `/articles/${toIdent(a)}`, type: `مقال: ${a.title?.slice(0, 30) || ''}` }))
-      booksRes.data?.forEach((b: any) => urls.push({ url: `/books/${toIdent(b)}`, type: `كتاب: ${b.title?.slice(0, 30) || ''}` }))
-      mediaRes.data?.forEach((m: any) => urls.push({ url: `/videos/${m.id}`, type: `فيديو: ${m.title?.slice(0, 30) || ''}` }))
+        row.slug ? encodeURIComponent(row.slug) : row.id
+      sermons.forEach((s: any) => urls.push({ url: `/khutba/${toIdent(s)}`, type: `خطبة: ${s.title?.slice(0, 30) || ''}` }))
+      lessons.forEach((l: any) => urls.push({ url: `/dars/${toIdent(l)}`, type: `درس: ${l.title?.slice(0, 30) || ''}` }))
+      articles.forEach((a: any) => urls.push({ url: `/articles/${toIdent(a)}`, type: `مقال: ${a.title?.slice(0, 30) || ''}` }))
+      books.forEach((b: any) => urls.push({ url: `/books/${toIdent(b)}`, type: `كتاب: ${b.title?.slice(0, 30) || ''}` }))
+      media.forEach((m: any) => urls.push({ url: `/videos/${m.id}`, type: `فيديو: ${m.title?.slice(0, 30) || ''}` }))
 
       setIndexingUrls(urls)
     } catch {
@@ -1396,6 +1411,7 @@ Sitemap: https://example.com/sitemap.xml`}
               </Button>
             </div>
 
+            {auditCompletedAt && <p className="text-sm text-muted-foreground">آخر فحص ناجح: {auditCompletedAt.toLocaleString("ar-EG")}</p>}
             {auditResults.length > 0 && (
               <>
                 {/* Overall Score */}
@@ -1406,7 +1422,7 @@ Sitemap: https://example.com/sitemap.xml`}
                   return (
                     <div className={`rounded-2xl p-6 border ${bgColor} text-center`}>
                       <div className={`text-5xl font-bold ${color} mb-2`}>{avgScore}%</div>
-                      <p className="text-sm text-muted-foreground">النتيجة العامة لـ SEO ({auditResults.length} عنصر)</p>
+                      <p className="text-sm text-muted-foreground">مؤشر الفحص المبدئي ({auditResults.length} عنصر)</p>
                       <div className="grid grid-cols-3 gap-4 mt-4">
                         <div className="text-center">
                           <div className="text-2xl font-bold text-green-600">{auditResults.filter(r => r.score >= 80).length}</div>
@@ -1469,7 +1485,7 @@ Sitemap: https://example.com/sitemap.xml`}
                             {item.issues.length === 0 && (
                               <span className="inline-flex items-center gap-1 text-xs text-green-600 mt-2">
                                 <CheckCircle2 className="h-3 w-3" />
-                                لا توجد مشاكل
+                                لم تظهر ملاحظات في الفحص المبدئي
                               </span>
                             )}
                           </div>

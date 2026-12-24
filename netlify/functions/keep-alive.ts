@@ -20,7 +20,7 @@ export default async (req: Request) => {
     await supabase.auth.getSession()
 
     // إرسال طلب إلى الـ Data API
-    await supabase.from('_dummy_keep_alive').select('*').limit(1).catch(() => null)
+    await supabase.from('_dummy_keep_alive').select('*').limit(1)
 
     console.log("Keep-alive successful!")
     
