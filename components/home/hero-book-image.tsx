@@ -1,5 +1,7 @@
 "use client"
 
+import { ResponsiveImage } from "@/components/ui/responsive-image"
+
 interface HeroBookImageProps {
   imageUrl: string
   title: string
@@ -9,10 +11,13 @@ interface HeroBookImageProps {
 export function HeroBookImage({ imageUrl, title, customText }: HeroBookImageProps) {
   return (
     <div className="relative w-[280px] sm:w-[320px] h-[400px] sm:h-[460px] rounded-xl overflow-hidden">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <ResponsiveImage
         src={imageUrl}
         alt={title || "غلاف الكتاب"}
+        fill
+        sizes="(max-width: 639px) 280px, 320px"
+        loading="eager"
+        fetchPriority="high"
         className="w-full h-full object-cover"
         referrerPolicy="no-referrer"
         onError={(e) => {

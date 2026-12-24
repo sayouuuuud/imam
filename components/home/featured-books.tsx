@@ -3,6 +3,8 @@
 import Link from "next/link"
 import { useState } from "react"
 import { ArrowLeft, Download, Eye, PenLine } from "lucide-react"
+import { ResponsiveImage } from "@/components/ui/responsive-image"
+import { publicUploadUrl } from "@/lib/utils/public-media"
 
 interface Book {
   id: string
@@ -21,12 +23,14 @@ interface FeaturedBooksProps {
 
 function BookCover({ coverImagePath, title }: { coverImagePath: string | null; title: string }) {
   const [failed, setFailed] = useState(false)
-  const src = !failed && coverImagePath ? coverImagePath : "/default-book-cover.png"
+  const src = !failed && coverImagePath ? publicUploadUrl(coverImagePath) : "/default-book-cover.png"
 
   return (
-    <img
+    <ResponsiveImage
       src={src}
       alt={title}
+      fill
+      sizes="(max-width: 1023px) 50vw, 320px"
       className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
       referrerPolicy="no-referrer"
       loading="lazy"

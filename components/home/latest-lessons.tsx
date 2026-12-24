@@ -3,6 +3,7 @@ import Link from "next/link"
 import { formatContentDate } from "@/lib/utils/content-date"
 import { FileText, Play, ArrowLeft, Clock, Mic, BookOpen, Video } from "lucide-react"
 import { stripHtml } from "@/lib/utils/strip-html"
+import { ResponsiveImage } from "@/components/ui/responsive-image"
 
 
 interface ContentItem {
@@ -154,9 +155,12 @@ export function LatestContent({ content }: LatestContentProps) {
                     className={`flex-shrink-0 w-14 h-14 rounded-xl overflow-hidden flex items-center justify-center border ${showThumbnail ? 'border-border/40' : getItemTypeColor()}`}
                   >
                     {showThumbnail ? (
-                      <img
+                      <ResponsiveImage
                         src={thumbnailUrl!}
                         alt={item.title}
+                        width={56}
+                        height={56}
+                        sizes="56px"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                         referrerPolicy="no-referrer"
                       />

@@ -1,7 +1,8 @@
 "use client"
 
-import { useSignedUrl } from "@/hooks/use-signed-url"
-import { useState, useEffect } from "react"
+import { useState } from "react"
+import { publicUploadUrl } from "@/lib/utils/public-media"
+import { ResponsiveImage } from "@/components/ui/responsive-image"
 
 interface BookCoverImageProps {
   coverImagePath?: string
@@ -25,34 +26,8 @@ export function BookCoverImage({
   hoverEffect = false,
   showFallback = true
 }: BookCoverImageProps) {
-  const { signedUrl, loading } = useSignedUrl(coverImagePath || null)
-  // استخدام state للـ error بدل DOM manipulation عشان يبقى React-friendly
-  // ويشتغل صح في المتصفحات الداخلية اللي فيها querySelector ممكن يتأخر
-  // أو onError يتنفذ قبل ما الـ fallback div يكون في الـ DOM.
-  const [imgError, setImgError] = useState(false)
-  const [imgLoaded, setImgLoaded] = useState(false)
-
-  // reset الخطأ لو اتغير الـ URL
-  useEffect(() => {
-    setImgError(false)
-    setImgLoaded(false)
-  }, [signedUrl])
-
-  // Timer-based fallback: في بعض المتصفحات الداخلية (زي فيسبوك webview)
-  // الـ onError event مبيطلقش لما تحميل الصورة يفشل بسبب CORS أو block.
-  // لو فات 8 ثواني ومحملتش الصورة، نعتبرها فشلت ونعرض الـ fallback.
-  useEffect(() => {
-    if (!signedUrl || imgLoaded || imgError) return
-
-    const timer = setTimeout(() => {
-      if (!imgLoaded) {
-        console.warn('Image load timeout, showing fallback:', title)
-        setImgError(true)
-      }
-    }, 8000)
-
-    return () => clearTimeout(timer)
-  }, [signedUrl, imgLoaded, imgError, title])
+  const imageUrl = coverImagePath ? publicUploadUrl(coverImagePath) : null
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
 
   const getContainerClasses = () => {
     switch (variant) {
@@ -103,20 +78,6 @@ export function BookCoverImage({
     )
   }
 
-  // Show loading state only when fetching new signed URL, not when using existing URL
-  if (loading && coverImagePath && !coverImagePath.startsWith("http")) {
-    return (
-      <div className={getContainerClasses()}>
-        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/5 to-secondary/5 rounded-lg border-2 border-primary/10">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-10 w-10 border-3 border-primary border-t-transparent mx-auto mb-3"></div>
-            <p className="text-xs text-primary/70 font-medium">جاري التحميل...</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   // If no cover image path is provided, show a nice placeholder
   if (!coverImagePath) {
     return (
@@ -127,40 +88,25 @@ export function BookCoverImage({
   }
 
   // الحالة اللي فيها نعرض صورة فعلية: عندنا URL شغّال ومفيش error
-  const shouldShowImage = signedUrl && signedUrl.trim() !== '' && !imgError
+  const shouldShowImage = imageUrl && imageUrl.trim() !== '' && failedUrl !== imageUrl
 
   return (
     <div className={getContainerClasses()} suppressHydrationWarning>
       {shouldShowImage ? (
-        <>
-          {/* Show loading state when fetching signed URL */}
-          {loading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/5 to-secondary/5 rounded-lg border-2 border-primary/10 z-10">
-              <div className="text-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-3 border-primary border-t-transparent mx-auto mb-3"></div>
-                <p className="text-xs text-primary/70 font-medium">جاري التحميل...</p>
-              </div>
-            </div>
-          )}
-
-          <img
-            src={signedUrl}
+          <ResponsiveImage
+            src={imageUrl}
             alt={title}
+            width={600}
+            height={800}
+            sizes={variant === "admin" ? "48px" : variant === "detail" ? "(max-width: 1023px) 80vw, 400px" : "(max-width: 767px) 90vw, (max-width: 1023px) 33vw, 320px"}
             className={getImageClasses()}
             // referrerPolicy="no-referrer" بيساعد الصور تتحمل في المتصفحات
             // الداخلية (زي فيسبوك) اللي بتحجب الطلبات بسبب سياسات الـ referrer.
             referrerPolicy="no-referrer"
-            loading="lazy"
+            loading={variant === "detail" ? "eager" : "lazy"}
             decoding="async"
-            onLoad={() => setImgLoaded(true)}
-            onError={() => {
-              console.warn('Image failed to load:', title)
-              // نستخدم React state بدل DOM manipulation عشان يكون
-              // الـ fallback مضمون يظهر في كل المتصفحات.
-              setImgError(true)
-            }}
+            onError={() => setFailedUrl(imageUrl)}
           />
-        </>
       ) : (
         /* عرض الـ fallback لو مفيش URL أو حصل خطأ في تحميل الصورة */
         showFallback && getFallbackContent()
