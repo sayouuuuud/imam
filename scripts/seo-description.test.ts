@@ -116,6 +116,11 @@ test("server-rendered rich content removes active scripts and unsafe attributes"
   assert.equal(sanitizeContent('<p>النص</p><img src="/Images/alukah30/space.gif">'), "<p>النص</p>")
   assert.equal(sanitizeContent('<img src="https://www.alukah.net/Images/alukah30/space.gif">'), "")
   assert.match(sanitizeContent('<img src="/other.png" alt="صورة">'), /other\.png/)
+  const hostile = sanitizeContent('<svg><script>alert(1)</script></svg><math><mi>x</mi></math><a href="jav&#x61;script:alert(1)" onmouseover="alert(1)">رابط</a><img src="data:text/html,evil" srcset="https://evil.invalid/a" onerror="alert(1)"><p style="color:red;background-image:url(https://evil.invalid);font-size:20px">نص</p>')
+  assert.doesNotMatch(hostile, /<svg|<math|<script|javascript:|onmouseover|onerror|srcset|data:text|background-image/i)
+  assert.match(hostile, /رابط/)
+  assert.match(hostile, /color:red;font-size:20px/)
+  assert.match(sanitizeContent('<table><tr><td colspan="2">نص</td></tr></table><a href="https://example.com">رابط</a>'), /colspan="2"/)
 })
 
 test("related-content terms exclude boilerplate and query operators", () => {
