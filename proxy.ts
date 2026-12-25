@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import { SITE_ORIGIN } from "@/lib/seo/site-url"
+import { legacyContentPath, legacyRedirectLocation } from "@/lib/seo/legacy-url"
 
 type RedirectRow = { source_path: string; destination_path: string; redirect_type: number }
 
@@ -144,6 +145,29 @@ export async function proxy(request: NextRequest) {
     // Don't block requests if redirect logic fails
   }
 
+  // Resolve UUID aliases before rendering. Redirecting inside an ISR page can
+  // produce duplicate Location headers on a cold render and a 500 upstream.
+  const legacy = legacyContentPath(pathname)
+  if (legacy) {
+    try {
+      const supabase = getSupabase()
+      if (!supabase) throw new Error("Public database unavailable")
+      const { data, error } = await supabase.from(legacy.table).select("slug")
+        .eq("id", legacy.id).eq("publish_status", "published")
+        .or("is_active.is.null,is_active.eq.true").maybeSingle()
+      if (error) throw error
+      if (data?.slug) return new NextResponse(null, {
+        status: 308,
+        headers: {
+          Location: new URL(legacyRedirectLocation(legacy.section, data.slug, url.search), SITE_ORIGIN).toString(),
+          "Cache-Control": "no-store",
+        },
+      })
+    } catch {
+      return new NextResponse("Temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } })
+    }
+  }
+
   return NextResponse.next()
 }
 
@@ -153,6 +177,8 @@ export default proxy
 // for assets, APIs and speculative requests on the current host.
 export const config = {
   matcher: [
+    // Include prefetches too; all UUID aliases must resolve before rendering.
+    { source: "/:section(articles|books|khutba|dars)/:id" },
     {
       source: "/:path*",
       has: [{ type: "host", value: "(?:.*\\.)?elsayed-mourad\\.online" }],

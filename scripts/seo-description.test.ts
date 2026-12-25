@@ -19,6 +19,18 @@ import { collectSitemapChunk, sitemapIndex, sitemapUrls } from "../lib/seo/sitem
 import { publicImageKey, publicImageOrigin } from "../lib/utils/public-image.ts"
 // @ts-ignore TS5097
 import { canonicalSameSiteUrl, canonicalSiteOrigin } from "../lib/seo/site-url.ts"
+// @ts-ignore TS5097
+import { legacyContentPath, legacyRedirectLocation } from "../lib/seo/legacy-url.ts"
+
+test("legacy UUID paths map to one correctly encoded redirect", () => {
+  const id = "11111111-1111-4111-8111-111111111111"
+  assert.deepEqual(legacyContentPath(`/dars/${id}`), { section: "dars", table: "lessons", id })
+  assert.equal(legacyContentPath(`/dars/${id}/extra`), null)
+  assert.equal(legacyContentPath(`/api/${id}`), null)
+  assert.equal(legacyContentPath(`/__proto__/${id}`), null)
+  assert.equal(legacyContentPath("/dars/fiqh"), null)
+  assert.equal(legacyRedirectLocation("dars", "درس/فقه?١", "?ref=old"), "/dars/%D8%AF%D8%B1%D8%B3%2F%D9%81%D9%82%D9%87%3F%D9%A1?ref=old")
+})
 
 test("canonical origin follows the live host and respects other configured domains", () => {
   assert.equal(canonicalSiteOrigin("https://elsayedmourad.com/path"), "https://www.elsayedmourad.com")
