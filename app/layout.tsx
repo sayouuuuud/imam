@@ -14,6 +14,7 @@ import { AnalyticsTracker } from "@/components/analytics-tracker"
 import { JsonLd } from "@/components/json-ld"
 import { generateWebsiteSchema, generatePersonSchema } from "@/lib/schema-generator"
 import { getSiteSettings } from "@/lib/site-settings"
+import { canonicalSiteOrigin, SITE_ORIGIN } from "@/lib/seo/site-url"
 
 const amiri = Amiri({
   subsets: ["arabic", "latin"],
@@ -81,15 +82,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   // Canonical URL from admin — normalized (no trailing slash) and guarded
   // against broken values so we don't blow up `new URL()`.
-  const rawCanonical = settings.canonical_url || "https://elsayedmourad.com"
-  const canonicalUrl = (() => {
-    try {
-      const u = new URL(rawCanonical)
-      return `${u.protocol}//${u.host}`
-    } catch {
-      return "https://elsayedmourad.com"
-    }
-  })()
+  const canonicalUrl = canonicalSiteOrigin(settings.canonical_url || SITE_ORIGIN)
 
   // Use the production domain
   const baseUrl = new URL(canonicalUrl)

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 import { hasEditorSession } from "@/lib/supabase/require-editor"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 
 /**
  * The old implementation built an XML string in memory and threw it away.
@@ -35,9 +36,7 @@ export async function POST() {
 }
 
 export async function GET() {
-    const baseUrl =
-        process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-        "https://elsayedmourad.com"
+    const baseUrl = SITE_ORIGIN
     return NextResponse.json({
         sitemap: `${baseUrl}/sitemap.xml`,
         robots: `${baseUrl}/robots.txt`,

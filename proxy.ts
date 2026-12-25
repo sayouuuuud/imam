@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 
 type RedirectRow = { source_path: string; destination_path: string; redirect_type: number }
 
@@ -42,10 +43,10 @@ function getSupabase() {
 // infinite redirect loop (`ERR_TOO_MANY_REDIRECTS`).
 const CANONICAL_HOST = (() => {
   try {
-    const raw = process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
+    const raw = SITE_ORIGIN
     return new URL(raw).host.toLowerCase()
   } catch {
-    return "elsayedmourad.com"
+    return "www.elsayedmourad.com"
   }
 })()
 

@@ -1,13 +1,16 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import { cleanSeoText, seoDescription } from "@/lib/seo/description"
 import { contentPath } from "@/lib/seo/paths"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 
 // Refresh periodically even when edits happen outside the CMS.
 export const revalidate = 300
 
-const SITE_URL = (
+// Preserve established GUIDs while updating the links to the canonical host.
+const GUID_BASE = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
 ).replace(/\/$/, "")
+const SITE_URL = SITE_ORIGIN
 
 function escapeXml(str: string): string {
   if (!str) return ""
@@ -79,7 +82,7 @@ export async function GET() {
       items.push({
         title: a.title,
         url: `${SITE_URL}${contentPath("articles", a.slug, a.id)}`,
-        guid: `${SITE_URL}/articles/${a.slug || a.id}`,
+        guid: `${GUID_BASE}/articles/${a.slug || a.id}`,
         description: seoDescription(a.title, a.seo_description, a.excerpt, a.content) || "",
         pubDate: date.toUTCString(),
         category: "مقالات",
@@ -93,7 +96,7 @@ export async function GET() {
       items.push({
         title: s.title,
         url: `${SITE_URL}${contentPath("khutba", s.slug, s.id)}`,
-        guid: `${SITE_URL}/khutba/${s.slug || s.id}`,
+        guid: `${GUID_BASE}/khutba/${s.slug || s.id}`,
         description: seoDescription(s.title, s.seo_description, s.description, s.content, s.transcript) || "",
         pubDate: date.toUTCString(),
         category: "خطب",
@@ -106,7 +109,7 @@ export async function GET() {
       items.push({
         title: l.title,
         url: `${SITE_URL}${contentPath("dars", l.slug, l.id)}`,
-        guid: `${SITE_URL}/dars/${l.slug || l.id}`,
+        guid: `${GUID_BASE}/dars/${l.slug || l.id}`,
         description: seoDescription(l.title, l.description, l.content) || "",
         pubDate: date.toUTCString(),
         category: "دروس",

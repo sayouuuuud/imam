@@ -13,7 +13,7 @@ export function listMetadata(base: Metadata, params: ListParams): Metadata {
   const filtered = !!(params.search || (params.category && params.category !== "الكل") || params.sort)
   const canonical = base.alternates?.canonical
   if (!canonical) return base
-  const url = new URL(canonical.toString(), "https://elsayedmourad.com")
+  const url = new URL(canonical.toString(), "https://www.elsayedmourad.com")
   if (page > 1) url.searchParams.set("page", String(page))
   const title = page > 1 && typeof base.title === "string" ? `${base.title} - صفحة ${page}` : base.title
   return {

@@ -13,6 +13,7 @@ import { stripHtml } from "@/lib/utils/strip-html"
 import { getSermonOgImage } from "@/lib/utils/og-images"
 import { seoDescription, seoTitle } from "@/lib/seo/description"
 import { decodePathSegment } from "@/lib/seo/paths"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 
 import { Metadata } from "next"
 import { permanentRedirect, notFound } from "next/navigation"
@@ -191,7 +192,7 @@ export default async function KhutbaDetailPage({ params }: PageProps) {
         description: seoDescription(sermon.title, sermon.seo_description, sermon.description, sermon.content, sermon.transcript),
         url: `/khutba/${sermon.slug || sermon.id}`,
         uploadDate: sermon.created_at,
-        contentUrl: audioUrl.startsWith('http') ? audioUrl : `https://elsayedmourad.com${audioUrl}`,
+        contentUrl: audioUrl.startsWith('http') ? audioUrl : `${SITE_ORIGIN}${audioUrl}`,
         duration: formatDurationToISO(sermon.duration),
     }) : null
 

@@ -15,6 +15,7 @@ import { JsonLd } from "@/components/json-ld"
 import { RelatedByTopic } from "@/components/related-by-topic"
 import { generateVideoSchema, generateBreadcrumbSchema, formatDurationToISO } from "@/lib/schema-generator"
 import { seoTitle } from "@/lib/seo/description"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 import { cleanVideoDescription, videoDescription, videoMetaDescription } from "@/lib/seo/video-description"
 
 interface PageProps {
@@ -196,8 +197,8 @@ export default async function VideoDetailPage({ params }: PageProps) {
     title: video.title,
     description,
     url: `/videos/${video.id}`,
-    thumbnail: thumbnailUrl.startsWith('http') ? thumbnailUrl : `https://elsayedmourad.com${thumbnailUrl}`,
-    contentUrl: video.source !== "youtube" && video.url ? (video.url.startsWith('http') ? video.url : `https://elsayedmourad.com${video.url}`) : undefined,
+    thumbnail: thumbnailUrl.startsWith('http') ? thumbnailUrl : `${SITE_ORIGIN}${thumbnailUrl}`,
+    contentUrl: video.source !== "youtube" && video.url ? (video.url.startsWith('http') ? video.url : `${SITE_ORIGIN}${video.url}`) : undefined,
     embedUrl: video.source === "youtube" && videoId ? `https://www.youtube.com/embed/${videoId}` : undefined,
     duration: formatDurationToISO(video.duration),
   })

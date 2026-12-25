@@ -1,10 +1,9 @@
 import { MetadataRoute } from "next"
 import { getSiteSettings } from "@/lib/site-settings"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 
 // Keep the same canonical host used by the sitemap & JSON-LD.
-const CANONICAL_BASE_URL =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "https://elsayedmourad.com"
+const CANONICAL_BASE_URL = SITE_ORIGIN
 
 export const revalidate = 3600
 
@@ -43,7 +42,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     // the longest matching rule, so this Allow overrides the broader
     // "/api/" Disallow above for this one path without opening up the rest
     // of the API surface.
-    const baseAllow = ["/", "/api/download"]
+    const baseAllow = ["/", "/api/download", "/api/public-image/"]
     const allow = customAllow.length > 0 ? Array.from(new Set([...baseAllow, ...customAllow])) : baseAllow
 
     return {

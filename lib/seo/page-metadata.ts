@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { unstable_cache } from "next/cache"
 import { createPublicClient } from "@/lib/supabase/public"
 import { getSiteSettings } from "@/lib/site-settings"
+import { canonicalSiteOrigin, SITE_ORIGIN } from "@/lib/seo/site-url"
 
 /**
  * Row shape expected in `seo_settings` (per-page overrides managed in
@@ -84,15 +85,7 @@ export async function buildPageMetadata(
 
   // Resolve canonical base URL (same algorithm as root layout, kept local to
   // avoid a circular import).
-  const rawCanonical =
-    pageRow?.canonical_url || site.canonical_url || "https://elsayedmourad.com"
-  let canonicalBase: string
-  try {
-    const u = new URL(rawCanonical)
-    canonicalBase = `${u.protocol}//${u.host}`
-  } catch {
-    canonicalBase = "https://elsayedmourad.com"
-  }
+  const canonicalBase = canonicalSiteOrigin(pageRow?.canonical_url || site.canonical_url || SITE_ORIGIN)
 
   const canonicalUrl = normalized === "/" ? canonicalBase : `${canonicalBase}${normalized}`
 

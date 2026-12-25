@@ -1,8 +1,9 @@
 import { getSiteSettings } from "./site-settings"
+import { canonicalSiteOrigin, SITE_ORIGIN } from "./seo/site-url"
 
 export type SchemaType = Record<string, unknown>
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
+const SITE_URL = SITE_ORIGIN
 
 // Helper function to get common author data from settings
 async function getAuthorData() {
@@ -13,11 +14,11 @@ async function getAuthorData() {
     // made the Person's name literally read "website of the sheikh" — Google
     // then cannot match the entity to a real person for a Knowledge Panel.
     name: settings.site_author || "الشيخ السيد مراد سلامة",
-        url: settings.canonical_url || SITE_URL,
+        url: canonicalSiteOrigin(settings.canonical_url || SITE_URL),
         image: settings.og_image || `${SITE_URL}/logo.png`,
         description: settings.meta_description || settings.site_description || "الشيخ السيد مراد عالم أزهري، إمام وخطيب، متخصص في الفقه والعقيدة والسيرة النبوية. يقدم خطبًا ودروسًا ومحاضرات علمية.",
         socials: [
-            settings.canonical_url || SITE_URL,
+            canonicalSiteOrigin(settings.canonical_url || SITE_URL),
             // we can add other specific ones if we add them to site_settings table later
         ]
     }

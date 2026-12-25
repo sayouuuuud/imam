@@ -17,6 +17,24 @@ import { topicWords, topicScore, topicTitleKey } from "../lib/seo/related.ts"
 import { collectSitemapChunk, sitemapIndex, sitemapUrls } from "../lib/seo/sitemap-xml.ts"
 // @ts-ignore TS5097
 import { publicImageKey, publicImageOrigin } from "../lib/utils/public-image.ts"
+// @ts-ignore TS5097
+import { canonicalSameSiteUrl, canonicalSiteOrigin } from "../lib/seo/site-url.ts"
+
+test("canonical origin follows the live host and respects other configured domains", () => {
+  assert.equal(canonicalSiteOrigin("https://elsayedmourad.com/path"), "https://www.elsayedmourad.com")
+  assert.equal(canonicalSiteOrigin("http://www.elsayedmourad.com/"), "https://www.elsayedmourad.com")
+  assert.equal(canonicalSiteOrigin("https://example.com/section"), "https://example.com")
+  assert.equal(canonicalSiteOrigin("http://localhost:3000/"), "http://localhost:3000")
+  assert.equal(canonicalSiteOrigin("https://user:pass@example.com/"), "https://www.elsayedmourad.com")
+  assert.equal(canonicalSiteOrigin("javascript:alert(1)"), "https://www.elsayedmourad.com")
+  assert.equal(canonicalSiteOrigin("not a url"), "https://www.elsayedmourad.com")
+  const base = "https://www.elsayedmourad.com"
+  assert.equal(canonicalSameSiteUrl("https://elsayedmourad.com/articles/example#section", base), `${base}/articles/example`)
+  assert.equal(canonicalSameSiteUrl("/khutba/example", base), `${base}/khutba/example`)
+  assert.equal(canonicalSameSiteUrl("https://evil.example/", base), null)
+  assert.equal(canonicalSameSiteUrl("//evil.example/", base), null)
+  assert.equal(canonicalSameSiteUrl("https://user:password@www.elsayedmourad.com/", base), null)
+})
 
 test("only proxies this site's public image keys without user-controlled hosts or queries", () => {
   const key = "szQwg5qojbFt12345678"

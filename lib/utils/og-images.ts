@@ -1,11 +1,12 @@
 import { publicB2FileUrl } from "@/lib/utils/public-media"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 /**
  * مساعدات لإدارة صور المعاينة (Open Graph images)
  */
 
 
 const DEFAULT_OG_IMAGE = "/og-default.jpg"
-const SITE_BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
+const SITE_BASE_URL = SITE_ORIGIN
 
 
 /**

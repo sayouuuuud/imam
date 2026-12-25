@@ -1,8 +1,9 @@
 import { createPublicClient } from "@/lib/supabase/public"
 import { contentPath } from "@/lib/seo/paths"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 import { SITEMAP_CHUNK_SIZE, SITEMAP_TABLES, STATIC_SITEMAP_PATHS, collectSitemapChunk, sitemapIndex, sitemapUrls, type SitemapTable } from "@/lib/seo/sitemap-xml"
 
-const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com").replace(/\/$/, "")
+const base = SITE_ORIGIN
 const prefix: Record<SitemapTable, string> = {
   sermons: "khutba", lessons: "dars", books: "books", articles: "articles", media: "videos",
 }

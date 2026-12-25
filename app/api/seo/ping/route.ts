@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { indexNowKey } from "@/lib/seo/indexnow-key"
 import { hasEditorSession } from "@/lib/supabase/require-editor"
+import { canonicalSameSiteUrl, SITE_ORIGIN } from "@/lib/seo/site-url"
 
 /**
  * IndexNow integration.
@@ -26,10 +27,6 @@ function getHost(siteUrl: string): string {
     }
 }
 
-function normalizeBaseUrl(url: string): string {
-    return url.replace(/\/$/, "")
-}
-
 export async function POST(request: Request) {
     try {
         if (!(await hasEditorSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -43,36 +40,18 @@ export async function POST(request: Request) {
             )
         }
 
-        const baseUrl = normalizeBaseUrl(
-            process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
-        )
+        const baseUrl = SITE_ORIGIN
         const host = getHost(baseUrl)
         const key = indexNowKey()
         const keyLocation = `${baseUrl}/${key}.txt`
 
         // Build absolute, deduped URL list (cap at 10000 per IndexNow spec, but
         // we limit to 50 per batch to keep the request fast & readable).
-        const urlList = Array.from(
-            new Set(
-                urls
-                    .filter((u): u is string => typeof u === "string")
-                    .map((u) => u.trim())
-                    .filter(Boolean)
-                    .map((u) =>
-                        u.startsWith("http")
-                            ? u
-                            : `${baseUrl}${u.startsWith("/") ? "" : "/"}${u}`
-                    )
-            )
-        ).slice(0, 50)
-        if (!urlList.length || urlList.some((url) => {
-            try {
-                const parsed = new URL(url)
-                return parsed.origin !== new URL(baseUrl).origin || !!parsed.username || !!parsed.password
-            } catch {
-                return true
-            }
-        })) return NextResponse.json({ error: "Invalid URL" }, { status: 400 })
+        const candidates = urls.filter((u): u is string => typeof u === "string").map((u) => u.trim()).filter(Boolean)
+            .map((u) => canonicalSameSiteUrl(u.startsWith("/") || /^https?:/i.test(u) ? u : `/${u}`, baseUrl))
+        if (!candidates.length || candidates.some((url) => url === null))
+            return NextResponse.json({ error: "Invalid URL" }, { status: 400 })
+        const urlList = Array.from(new Set(candidates as string[])).slice(0, 50)
 
         // Single bulk submission — this is what the IndexNow spec expects.
         let indexnowStatus = 0
@@ -139,9 +118,7 @@ export async function POST(request: Request) {
 
 export async function GET() {
     // Helpful diagnostic endpoint — returns config + key location
-    const baseUrl = normalizeBaseUrl(
-        process.env.NEXT_PUBLIC_SITE_URL || "https://elsayedmourad.com"
-    )
+    const baseUrl = SITE_ORIGIN
     const key = indexNowKey()
     return NextResponse.json({
         endpoint: INDEXNOW_ENDPOINT,

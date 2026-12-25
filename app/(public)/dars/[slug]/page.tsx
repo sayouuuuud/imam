@@ -12,6 +12,7 @@ import { stripHtml } from "@/lib/utils/strip-html"
 import { getLessonOgImage } from "@/lib/utils/og-images"
 import { seoDescription, seoTitle } from "@/lib/seo/description"
 import { decodePathSegment } from "@/lib/seo/paths"
+import { SITE_ORIGIN } from "@/lib/seo/site-url"
 import { Metadata } from "next"
 import { JsonLd } from "@/components/json-ld"
 import { RelatedByTopic } from "@/components/related-by-topic"
@@ -203,8 +204,8 @@ export default async function DarsDetailPage({ params }: PageProps) {
         description: lesson.description ? stripHtml(lesson.description) : lesson.title,
         url: `/dars/${lesson.slug || lesson.id}`,
         uploadDate: lesson.created_at,
-        thumbnail: thumbnailPath ? (thumbnailPath.startsWith('http') ? thumbnailPath : `https://elsayedmourad.com${thumbnailPath}`) : 'https://elsayedmourad.com/og-default.jpg',
-        contentUrl: !lesson.youtube_url && audioUrl ? (audioUrl.startsWith('http') ? audioUrl : `https://elsayedmourad.com${audioUrl}`) : undefined,
+        thumbnail: thumbnailPath ? (thumbnailPath.startsWith('http') ? thumbnailPath : `${SITE_ORIGIN}${thumbnailPath}`) : `${SITE_ORIGIN}/og-default.jpg`,
+        contentUrl: !lesson.youtube_url && audioUrl ? (audioUrl.startsWith('http') ? audioUrl : `${SITE_ORIGIN}${audioUrl}`) : undefined,
         embedUrl: lesson.youtube_url ? `https://www.youtube.com/embed/${lesson.youtube_url.split("v=")[1]?.split("&")[0] || lesson.youtube_url.split("/").pop()}` : undefined,
         duration: formatDurationToISO(lesson.duration),
     }) : (audioUrl ? await generateAudioSchema({
@@ -212,7 +213,7 @@ export default async function DarsDetailPage({ params }: PageProps) {
         description: lesson.description ? stripHtml(lesson.description) : undefined,
         url: `/dars/${lesson.slug || lesson.id}`,
         uploadDate: lesson.created_at,
-        contentUrl: audioUrl.startsWith('http') ? audioUrl : `https://elsayedmourad.com${audioUrl}`,
+        contentUrl: audioUrl.startsWith('http') ? audioUrl : `${SITE_ORIGIN}${audioUrl}`,
         duration: formatDurationToISO(lesson.duration),
     }) : null);
 
